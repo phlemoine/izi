@@ -1,393 +1,402 @@
 /*
+ * Derived from examples/mqtt_client/mqtt_client.c - added TLS1.2 support and some minor modifications.
  */
-#define IDEB if(0)
+#define LWIP_POSIX_SOCKETS_IO_NAMES 0
 
 #include "espressif/esp_common.h"
-
 #include "esp/uart.h"
+
+#include <string.h>
+
 #include "FreeRTOS.h"
-#include "queue.h"
 #include "task.h"
-#include "esp8266.h"
+#include <queue.h>
+#include <ssid_config.h>
+
+#include <espressif/esp_sta.h>
+#include <espressif/esp_wifi.h>
 
 #include "fcntl.h"
 #include "unistd.h"
 
-#include <stdio.h>
-#include <stdint.h>
+#include "spiffs.h"
+#include "esp_spiffs.h"
 
-#include "i2s_dma/i2s_dma.h"
+#include <paho_mqtt_c/MQTTESP8266.h>
+#include <paho_mqtt_c/MQTTClient.h>
 
-#include "espressif/esp_sta.h"
+// this must be ahead of any mbedtls header files so the local mbedtls/config.h can be properly referenced
+#include "ssl_connection.h"
+
 
 #include "lwip/err.h"
 #include "lwip/sockets.h"
-#include "lwip/dns.h"
+#include "lwip/sys.h"
 #include "lwip/netdb.h"
+#include "lwip/dns.h"
 
-#include "string.h"
-#include "stdio.h"
+#define WEB_SERVER "chainxor.org"
+#define WEB_PORT 80
+#define WEB_URL "http://chainxor.org/"
 
-//Priorities of the reader and the decoder thread. Higher = higher prio.
-#define PRIO_READER 1
-#define PRIO_PLAYER 1
+#define MQTT_PUB_TOPIC "esp8266/status"
+#define MQTT_SUB_TOPIC "esp8266/control"
+#define GPIO_LED 2
+#define MQTT_PORT 8883
 
-// Very simple WAV header, ignores most fields
-typedef struct __attribute__((packed)) {
-    uint8_t ignore_0[22];
-    uint16_t num_channels;
-    uint32_t sample_rate;
-    uint8_t ignore_1[6];
-    uint16_t bits_per_sample;
-    uint8_t ignore_2[4];
-    uint32_t data_size;
-    uint8_t data[];
-} dumb_wav_header_t;
+/* certs, key, and endpoint */
+extern char *ca_cert, *client_endpoint, *client_cert, *client_key;
 
-// When samples are not sent fast enough underrun condition occurs
-volatile uint32_t underrun_counter = 0;
-volatile uint32_t filebuf_underrun = 0;
+static int wifi_alive = 0;
+static int ssl_reset;
+static SSLConnection *ssl_conn;
+static xQueueHandle publish_queue;
 
-#define DMA_BUFFER_SIZE         2048
-#define DMA_QUEUE_SIZE          4
-#define FILE_BUFFER_SIZE 1024*28
+static void beat_task(void *pvParameters) {
+    char msg[16];
+    int count = 0;
 
-// Circular list of descriptors
-static dma_descriptor_t dma_block_list[DMA_QUEUE_SIZE];
-
-// Array of buffers for circular list of descriptors
-static uint8_t dma_buffer[DMA_QUEUE_SIZE][DMA_BUFFER_SIZE];
-
-// Queue of empty DMA blocks
-static xQueueHandle dma_queue;
-
-// AP credentials
-//TODO : well... you know
-#define AP_NAME "NETGEAR86"
-#define AP_PASS "vanillabird433"
-#define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
-#define HOST_PATH    "/sampledir/fes.wav"
-#define streamPort 80
-
-// use a buffer to read the file ahead of its playback 
-uint8_t file_buf[FILE_BUFFER_SIZE];
-int circ_read=0;
-int circ_write=0;
-bool eof=false;
-bool player_running=false;
-
-/**
- * Create a circular list of DMA descriptors
- */
-static inline void init_descriptors_list()
-{
-    memset(dma_buffer, 0, DMA_QUEUE_SIZE * DMA_BUFFER_SIZE);
-
-    for (int i = 0; i < DMA_QUEUE_SIZE; i++) {
-        dma_block_list[i].owner = 1;
-        dma_block_list[i].eof = 1;
-        dma_block_list[i].sub_sof = 0;
-        dma_block_list[i].unused = 0;
-        dma_block_list[i].buf_ptr = dma_buffer[i];
-        dma_block_list[i].datalen = DMA_BUFFER_SIZE;
-        dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
-        if (i == (DMA_QUEUE_SIZE - 1)) {
-            dma_block_list[i].next_link_ptr = &dma_block_list[0];
-        } else {
-            dma_block_list[i].next_link_ptr = &dma_block_list[i + 1];
+    while (1) {
+        if (!wifi_alive) {
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            continue;
         }
-    }
 
-    // The queue depth is one smaller than the amount of buffers we have,
-    // because there's always a buffer that is being used by the DMA subsystem
-    // *right now* and we don't want to be able to write to that simultaneously
-    dma_queue = xQueueCreate(DMA_QUEUE_SIZE - 1, sizeof(uint8_t*));
-}
+        printf("Schedule to publish\r\n");
 
-// DMA interrupt handler. It is called each time a DMA block is finished processing.
-static void dma_isr_handler(void)
-{
-    portBASE_TYPE task_awoken = pdFALSE;
-
-    if (i2s_dma_is_eof_interrupt()) {
-        dma_descriptor_t *descr = i2s_dma_get_eof_descriptor();
-
-        if (xQueueIsQueueFullFromISR(dma_queue)) {
-            // List of empty blocks is full. Sender don't send data fast enough.
-            int dummy;
-            underrun_counter++;
-            // Discard top of the queue
-            xQueueReceiveFromISR(dma_queue, &dummy, &task_awoken);
+        snprintf(msg, sizeof(msg), "%d", count);
+        if (xQueueSend(publish_queue, (void *) msg, 0) == pdFALSE) {
+            printf("Publish queue overflow\r\n");
         }
-        // Push the processed buffer to the queue so sender can refill it.
-        xQueueSendFromISR(dma_queue, (void*)(&descr->buf_ptr), &task_awoken);
-    }
-    i2s_dma_clear_interrupt();
 
-    portEND_SWITCHING_ISR(task_awoken);
+        vTaskDelay(10000 / portTICK_RATE_MS);
+    }
 }
 
+static void topic_received(MessageData *md) {
+    MQTTMessage *message = md->message;
+    int i;
 
-static bool play_data()
-{
-    uint8_t *curr_dma_buf;
+    printf("Received: ");
+    for (i = 0; i < md->topic->lenstring.len; ++i)
+        printf("%c", md->topic->lenstring.data[i]);
 
-    // Get a free block from the DMA queue. This call will suspend the task
-    // until a free block is available in the queue.
-    if (xQueueReceive(dma_queue, &curr_dma_buf, portMAX_DELAY) == pdFALSE) {
-        // Or timeout occurs
-        printf("Couldn't get free blocks to push data\n");
-        return false;
+    printf(" = ");
+    for (i = 0; i < (int) message->payloadlen; ++i)
+        printf("%c", ((char *) (message->payload))[i]);
+    printf("\r\n");
+
+    if (!strncmp(message->payload, "on", 2)) {
+        printf("Turning on LED\r\n");
+        gpio_write(GPIO_LED, 0);
+    } else if (!strncmp(message->payload, "off", 3)) {
+        printf("Turning off LED\r\n");
+        gpio_write(GPIO_LED, 1);
     }
-    // convert 1 channel to 2 channels on the fly
-    // by inserting a null word every other word
-    for (int i=0;i<DMA_BUFFER_SIZE/2;i+=2) {
-      curr_dma_buf[i*2]  =file_buf[circ_read+i];
-      curr_dma_buf[i*2+1]=file_buf[circ_read+i+1];
-      curr_dma_buf[i*2+2]=0;
-      curr_dma_buf[i*2+3]=0;
-    }
-    circ_read += DMA_BUFFER_SIZE/2;
-    circ_read %= FILE_BUFFER_SIZE;
-    IDEB printf("rendered : circ_read=%d, circ_write=%d\n",circ_read,circ_write);
-    // always ensure 1k data is ready
-    if ( abs(circ_write-circ_read) < 1024 ) return false;
-
-    return true;
 }
 
-void tskplay(void *pvParameters)
-{
-    printf("I am the king task, let me do my job\n");
-    while (!eof) {
-        i2s_dma_start(dma_block_list);
-        while (play_data()) {};
-        i2s_dma_stop();
-        if (!eof) {
-          filebuf_underrun++;
-          IDEB printf("missing data ################################################################################# :-(\n");
-          while (abs(circ_write-circ_read) < 1024) { vTaskDelay(1/portTICK_RATE_MS); }
+static const char *get_my_id(void) {
+    // Use MAC address for Station as unique ID
+    static char my_id[13];
+    static bool my_id_done = false;
+    int8_t i;
+    uint8_t x;
+    if (my_id_done)
+        return my_id;
+    if (!sdk_wifi_get_macaddr(STATION_IF, (uint8_t *) my_id))
+        return NULL;
+    for (i = 5; i >= 0; --i) {
+        x = my_id[i] & 0x0F;
+        if (x > 9)
+            x += 7;
+        my_id[i * 2 + 1] = x + '0';
+        x = my_id[i] >> 4;
+        if (x > 9)
+            x += 7;
+        my_id[i * 2] = x + '0';
+    }
+    my_id[12] = '\0';
+    my_id_done = true;
+    return my_id;
+}
+
+static int mqtt_ssl_read(Network* n, unsigned char* buffer, int len,
+        int timeout_ms) {
+    int r = ssl_read(ssl_conn, buffer, len, timeout_ms);
+    if (r <= 0
+            && (r != MBEDTLS_ERR_SSL_WANT_READ
+                    && r != MBEDTLS_ERR_SSL_WANT_WRITE
+                    && r != MBEDTLS_ERR_SSL_TIMEOUT)) {
+        printf("%s: TLS read error (%d), resetting\n\r", __func__, r);
+        ssl_reset = 1;
+    };
+    return r;
+}
+
+static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
+        int timeout_ms) {
+    int r = ssl_write(ssl_conn, buffer, len, timeout_ms);
+    if (r <= 0
+            && (r != MBEDTLS_ERR_SSL_WANT_READ
+                    && r != MBEDTLS_ERR_SSL_WANT_WRITE)) {
+        printf("%s: TLS write error (%d), resetting\n\r", __func__, r);
+        ssl_reset = 1;
+    }
+    return r;
+}
+
+static void mqtt_task(void *pvParameters) {
+    int ret = 0;
+    struct Network network;
+    MQTTClient client = DefaultClient;
+    char mqtt_client_id[20];
+    uint8_t mqtt_buf[100];
+    uint8_t mqtt_readbuf[100];
+    MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
+
+    memset(mqtt_client_id, 0, sizeof(mqtt_client_id));
+    strcpy(mqtt_client_id, "ESP-");
+    strcat(mqtt_client_id, get_my_id());
+
+    ssl_conn = (SSLConnection *) malloc(sizeof(SSLConnection));
+    while (1) {
+        if (!wifi_alive) {
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            continue;
         }
+
+        printf("%s: started\n\r", __func__);
+        ssl_reset = 0;
+        ssl_init(ssl_conn);
+        ssl_conn->ca_cert_str = ca_cert;
+        ssl_conn->client_cert_str = client_cert;
+        ssl_conn->client_key_str = client_key;
+
+        NewNetwork(&network);
+        network.mqttread = mqtt_ssl_read;
+        network.mqttwrite = mqtt_ssl_write;
+
+        printf("%s: connecting to MQTT server %s ... ", __func__,
+                client_endpoint);
+        ret = ssl_connect(ssl_conn, client_endpoint, MQTT_PORT);
+
+        if (ret) {
+            printf("error: %d\n\r", ret);
+            ssl_destroy(ssl_conn);
+            continue;
+        }
+        printf("done\n\r");
+        NewMQTTClient(&client, &network, 5000, mqtt_buf, 100, mqtt_readbuf,
+                100);
+
+        data.willFlag = 0;
+        data.MQTTVersion = 4;
+        data.cleansession = 1;
+        data.clientID.cstring = mqtt_client_id;
+        data.username.cstring = NULL;
+        data.password.cstring = NULL;
+        data.keepAliveInterval = 1000;
+        printf("Send MQTT connect ... ");
+        ret = MQTTConnect(&client, &data);
+        if (ret) {
+            printf("error: %d\n\r", ret);
+            ssl_destroy(ssl_conn);
+            continue;
+        }
+        printf("done\r\n");
+        MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
+        xQueueReset(publish_queue);
+
+        while (wifi_alive && !ssl_reset) {
+            char msg[64];
+            while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
+                portTickType task_tick = xTaskGetTickCount();
+                uint32_t free_heap = xPortGetFreeHeapSize();
+                uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
+                snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %u",
+                        task_tick, free_heap, free_stack * 4);
+                printf("Publishing: %s\r\n", msg);
+
+                MQTTMessage message;
+                message.payload = msg;
+                message.payloadlen = strlen(msg);
+                message.dup = 0;
+                message.qos = QOS1;
+                message.retained = 0;
+                ret = MQTTPublish(&client, MQTT_PUB_TOPIC, &message);
+                if (ret != SUCCESS) {
+                    printf("error while publishing message: %d\n", ret);
+                    break;
+                }
+            }
+
+            ret = MQTTYield(&client, 1000);
+            if (ret == DISCONNECTED)
+                break;
+        }
+        printf("Connection dropped, request restart\n\r");
+        ssl_destroy(ssl_conn);
     }
-    printf("eof... killing task");
-    player_running=false;
-    vTaskDelete(NULL);
 }
 
+static void wifi_task(void *pvParameters) {
+    uint8_t status = 0;
+    uint8_t retries = 30;
+    struct sdk_station_config config = { .ssid = WIFI_SSID, .password =
+            WIFI_PASS, };
 
-int getIpForHost(const char *host, struct sockaddr_in *ip) {
-	struct hostent *he;
-	struct in_addr **addr_list;
-	he=gethostbyname(host);
-	if (he==NULL) return 0;
-	addr_list=(struct in_addr **)he->h_addr_list;
-	if (addr_list[0]==NULL) return 0;
-	ip->sin_family=AF_INET;
-	memcpy(&ip->sin_addr, addr_list[0], sizeof(ip->sin_addr));
-	return 1;
-}
-//Open a connection to a webserver and request an URL. Yes, this possibly is one of the worst ways to do this,
-//but RAM is at a premium here, and this works for most of the cases.
-//int ICACHE_FLASH_ATTR openConn(const char *streamHost, const char *streamPath) {
-int openConn(const char *streamHost, const char *streamPath) {
-	while(1) {
-		struct sockaddr_in remote_ip;
-		bzero(&remote_ip, sizeof(struct sockaddr_in));
-		if (!getIpForHost(streamHost, &remote_ip)) {
-			vTaskDelay(1000/portTICK_RATE_MS);
-			continue;
-		}
-		int sock=socket(PF_INET, SOCK_STREAM, 0);
-		if (sock==-1) {
-			continue;
-		}
+    printf("%s: Connecting to WiFi\n\r", __func__);
+    sdk_wifi_set_opmode (STATION_MODE);
+    sdk_wifi_station_set_config(&config);
 
-		remote_ip.sin_port = htons(streamPort);
-		printf("Connecting to server %s...\n",
-                     ipaddr_ntoa((const ip_addr_t*)&remote_ip.sin_addr.s_addr));
-		if (connect(sock, (struct sockaddr *)(&remote_ip), sizeof(struct sockaddr))!=00) {
-			close(sock);
-			printf("Conn err.\n");
-			vTaskDelay(1000/portTICK_RATE_MS);
-			continue;
-		}
-		//Create HTTP request
-		write(sock, "GET ", 4);
-		write(sock, streamPath, strlen(streamPath));
-		write(sock, " HTTP/1.0\r\nHost: ", 17);
-		write(sock, streamHost, strlen(streamHost));
-		write(sock, "\r\n\r\n", 4);
-		return sock;
-	}
-}
+    while (1) {
+        wifi_alive = 0;
 
-//Reader task. This will try to read data from a TCP socket into the SPI fifo buffer.
-//void ICACHE_FLASH_ATTR tskreader(void *pvParameters) {
-void tskreader(void *pvParameters) {
-while(1){
-    printf("Opening connection to %s%s\n",HOST_ADDRESS,HOST_PATH);
-    int fd=openConn(HOST_ADDRESS, HOST_PATH);
-
-    // read 'some' data that will include HTTP header and wav file header
-    // steal dma_buffer :-)
-    uint8_t *buf=dma_buffer[0];
-    read(fd, (void*)buf, 260+sizeof(dumb_wav_header_t));
-    //printf ("buf:%s\n",buf);
-    // buffer contains HTTP header
-    // search the sequence RIFF that will indicate the start of the file
-    int wav_header_found=0,i=200;
-    do {
-        //printf ("pos %d:%c\n",i,buf[i]);
-        if ( buf[i]  =='R' 
-           &&buf[i+1]=='I'
-           &&buf[i+2]=='F'
-           &&buf[i+3]=='F' )
-              wav_header_found=1; 
-        else
-           i++;
-    } while (!wav_header_found);
-    printf("'RIFF' found at pos #%d\n",i);
-
-    dumb_wav_header_t* wav_header;
-    wav_header = (dumb_wav_header_t*)(buf+i);
-    printf("Number of channels: %d\n", wav_header->num_channels);
-    printf("Bits per sample: %d\n", wav_header->bits_per_sample);
-    printf("Sample rate: %d\n", wav_header->sample_rate);
-    printf("Data size: %d\n", wav_header->data_size);
-    int file_lenght=wav_header->data_size;
-
-    if (wav_header->bits_per_sample != 16) {
-        printf("Only 16 bit per sample is supported\n");
-        return;
-    }
-
-    if (wav_header->num_channels != 1) {
-        printf("Only 1 channel is supported\n");
-        return;
-    }
-
-    printf("opened wav file from web. matches format !!!\n");
-
-    // init dma and i2s port
-    i2s_clock_div_t clock_div = i2s_get_clock_div(wav_header->sample_rate * 2 * 16);
-    printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
-    i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};
-    i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
-
-    // done init
-
-    // play the freaking wav file !!!
-    // we read 2048 bytes. need to reposition the actual data at the begining of the buffer
-    // and get the missing bytes to fill to 2k
-    // i still gives the offset to actual data
-    /*
-    for (int j=0; j<DMA_BUFFER_SIZE-i; j++) {
-        dma_buffer[0][j]=dma_buffer[0][j+i];
-    }
-    n=read(fd, (void*)&dma_buffer[0][i], DMA_BUFFER_SIZE-i);
-    */
-
-    // done with init and finding atual data. start playback
-    init_descriptors_list();
-    
-    eof=false;
-    circ_read=FILE_BUFFER_SIZE;
-    circ_write=0;
-    player_running=false;
-    int total_read=0;
-
-    do {
-        IDEB printf("read file: circ_read=%d, circ_write=%d\n",circ_read,circ_write);
-        int to_read = circ_read-circ_write;
-        if (to_read<0) to_read=FILE_BUFFER_SIZE+to_read;
-        int read=0;
-        if (to_read>0){
-          do {
-            int request = to_read-read;
-            if (request+circ_write>FILE_BUFFER_SIZE) request = FILE_BUFFER_SIZE-circ_write;
-            int read_bytes = read(fd, file_buf+circ_write, request);
-            read+=read_bytes; total_read+=read_bytes;
-            circ_write += read_bytes;
-            circ_write %= FILE_BUFFER_SIZE;
-            IDEB printf("read file: read=%d, to_read=%d, circ_write=%d, totat=%d\n",
-                   read,to_read,circ_write,total_read);
-            if ((read_bytes <= 0) || (total_read>=file_lenght-100))  {
-                IDEB printf("End of file reached\n");
-                eof=true;
+        while ((status != STATION_GOT_IP) && (retries)) {
+            status = sdk_wifi_station_get_connect_status();
+            printf("%s: status = %d\n\r", __func__, status);
+            if (status == STATION_WRONG_PASSWORD) {
+                printf("WiFi: wrong password\n\r");
+                break;
+            } else if (status == STATION_NO_AP_FOUND) {
+                printf("WiFi: AP not found\n\r");
+                break;
+            } else if (status == STATION_CONNECT_FAIL) {
+                printf("WiFi: connection failed\r\n");
                 break;
             }
-          } while (read < to_read);
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            --retries;
         }
 
-        // ok, here we are... first buffer is filled, start rendering it 
-        // once a buffer is pushed, read an other one
-        //printf("rendering ...\n");
-        if ( !player_running ) {
-            circ_read=0;
-            IDEB printf("Creating player task\n");
-            if (xTaskCreate(tskplay, (signed char *)"tskplay", 200, NULL, PRIO_PLAYER, NULL)
-               !=pdPASS) {
-                   printf("Error creating player task!\n");
-                   break;
+        while ((status = sdk_wifi_station_get_connect_status())
+                == STATION_GOT_IP) {
+            if (wifi_alive == 0) {
+                printf("WiFi: Connected\n\r");
+                wifi_alive = 1;
             }
-            player_running=true;
+            vTaskDelay(500 / portTICK_RATE_MS);
         }
 
-    } while (!eof);
-
-    vQueueDelete(dma_queue);
-    close(fd);
-
-    printf("underrun counter: dma: %d, file: %d\n", underrun_counter, filebuf_underrun);
-}
-    // reading file completed. return
-    vTaskDelete(NULL);
-    return;
+        wifi_alive = 0;
+        printf("WiFi: disconnected\n\r");
+        vTaskDelay(1000 / portTICK_RATE_MS);
+    }
 }
 
-// connect to wifi and start file reader
-// reuse from :
-// https://github.com/espressif/ESP8266_MP3_DECODER/blob/master/mp3/user/user_main.c
-//void ICACHE_FLASH_ATTR tskconnect(void *pvParameters) {
-void tskconnect(void *pvParameters) {
-	//Wait a few secs for the stack to settle down
-	vTaskDelay(3000/portTICK_RATE_MS);
-	/*
-	//Go to station mode
-	sdk_wifi_station_disconnect();
-	if (sdk_wifi_get_opmode() != STATION_MODE) { 
-		sdk_wifi_set_opmode(STATION_MODE);
-	}
-
-	//Connect to the defined access point.
-	struct sdk_station_config config = {
-            .ssid = AP_NAME,
-            .password = AP_PASS,
-        };
-        sdk_wifi_station_set_config(&config);
-	sdk_wifi_station_connect();
-*/
-        printf("Maybe we are connected to %s... or not\n", AP_NAME);
-
-	//Fire up the reader task. The reader task will fire up the MP3 decoder as soon
-	//as it has read enough MP3 data.
-	if (xTaskCreate(tskreader, (signed char*)"tskreader", 230, NULL, PRIO_READER, NULL)
-           !=pdPASS)
-                printf("Error creating reader task!\n");
-	//We're done. Delete this task.
-	vTaskDelete(NULL);
-}
-
-
-// main... well , not main-main, but still ...
-void user_init(void)
+void http_get_task(void *pvParameters)
 {
-    uart_set_baud(0, 115200);
+    int successes = 0, failures = 0;
+    printf("HTTP get task starting...\r\n");
 
-    xTaskCreate(tskconnect, (signed char*)"tskconnect", 200, NULL, 3, NULL);
+    while(1) {
+        const struct addrinfo hints = {
+            .ai_family = AF_INET,
+            .ai_socktype = SOCK_STREAM,
+        };
+        struct addrinfo *res;
 
+        printf("Running DNS lookup for %s...\r\n", WEB_SERVER);
+        int err = getaddrinfo(WEB_SERVER, "80", &hints, &res);
+
+        if(err != 0 || res == NULL) {
+            printf("DNS lookup failed err=%d res=%p\r\n", err, res);
+            if(res)
+                freeaddrinfo(res);
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+        /* Note: inet_ntoa is non-reentrant, look at ipaddr_ntoa_r for "real" code */
+        struct in_addr *addr = &((struct sockaddr_in *)res->ai_addr)->sin_addr;
+        printf("DNS lookup succeeded. IP=%s\r\n", inet_ntoa(*addr));
+
+        int s = socket(res->ai_family, res->ai_socktype, 0);
+        if(s < 0) {
+            printf("... Failed to allocate socket.\r\n");
+            freeaddrinfo(res);
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+
+        printf("... allocated socket\r\n");
+
+        if(connect(s, res->ai_addr, res->ai_addrlen) != 0) {
+            lwip_close(s);
+            freeaddrinfo(res);
+            printf("... socket connect failed.\r\n");
+            vTaskDelay(4000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+
+        printf("... connected\r\n");
+        freeaddrinfo(res);
+
+        const char *req =
+            "GET "WEB_URL"\r\n"
+            "User-Agent: esp-open-rtos/0.1 esp8266\r\n"
+            "\r\n";
+        if (lwip_write(s, req, strlen(req)) < 0) {
+            printf("... socket send failed\r\n");
+            lwip_close(s);
+            vTaskDelay(4000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+        printf("... socket send success\r\n");
+
+        static char recv_buf[128];
+        int r;
+        do {
+            bzero(recv_buf, 128);
+            r = lwip_read(s, recv_buf, 127);
+            if(r > 0) {
+                printf("%s", recv_buf);
+            }
+        } while(r > 0);
+
+        printf("... done reading from socket. Last read return=%d errno=%d\r\n", r, errno);
+        if(r != 0)
+            failures++;
+        else
+            successes++;
+        lwip_close(s);
+        printf("successes = %d failures = %d\r\n", successes, failures);
+        for(int countdown = 10; countdown >= 0; countdown--) {
+            printf("%d... ", countdown);
+            vTaskDelay(1000 / portTICK_RATE_MS);
+        }
+        printf("\r\nStarting again!\r\n");
+    }
 }
 
 
+void user_init(void) {
+    uart_set_baud(0, 115200);
+    printf("SDK version: %s\n", sdk_system_get_sdk_version() );
+    uint32_t free_heap = xPortGetFreeHeapSize();
+    uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
+    printf("free heap %u, free stack %u\n", free_heap, free_stack * 4);
 
+    esp_spiffs_init();
+    if (esp_spiffs_mount() != SPIFFS_OK) {
+        printf("Error mount SPIFFS\n");
+    }
+    uint8_t file_buf[100];
+    int fdr = open("file", O_RDONLY);
+    int read_bytes = read(fdr, file_buf, 15);
+    file_buf[read_bytes]=0;
+    printf("file content = %s\n",file_buf);
+    close(fdr);
 
+    gpio_enable(GPIO_LED, GPIO_OUTPUT);
+    gpio_write(GPIO_LED, 1);
+
+    publish_queue = xQueueCreate(3, 16);
+    xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 256, NULL, 2, NULL);
+    xTaskCreate(&beat_task, (int8_t *) "beat_task", 256, NULL, 2, NULL);
+    xTaskCreate(&mqtt_task, (int8_t *) "mqtt_task", 2048, NULL, 2, NULL);
+    xTaskCreate(&http_get_task, (signed char *)"get_task", 256, NULL, 2, NULL);
+}

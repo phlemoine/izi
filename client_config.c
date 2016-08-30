@@ -1,0 +1,55 @@
+// AWS IoT client endpoint
+const char *client_endpoint = "a2ouryztz2hgke.iot.us-east-1.amazonaws.com";
+
+// AWS IoT device certificate (ECC)
+const char *client_cert =
+"-----BEGIN CERTIFICATE-----\r\n"
+"MIIDWTCCAkGgAwIBAgIUO1VIHuIS91H+YvXFpSm+w9JIOFgwDQYJKoZIhvcNAQEL\r\n"
+"BQAwTTFLMEkGA1UECwxCQW1hem9uIFdlYiBTZXJ2aWNlcyBPPUFtYXpvbi5jb20g\r\n"
+"SW5jLiBMPVNlYXR0bGUgU1Q9V2FzaGluZ3RvbiBDPVVTMB4XDTE2MDgxMjIyMzMw\r\n"
+"MVoXDTQ5MTIzMTIzNTk1OVowHjEcMBoGA1UEAwwTQVdTIElvVCBDZXJ0aWZpY2F0\r\n"
+"ZTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAJp7lbeT3rJdJkVuyScx\r\n"
+"GT7nO//6bw35fQ0A2fL6dG+X4UCGoimgd7M/RdtzIIYgYdKKiTR3SYpJ4M9Cy4VQ\r\n"
+"IuY1LX+RbDU1U8tU6DkQ4v/wCOeO6wy+xthZyxOYCmLft8/jCMGpVQwpJHpzHfzW\r\n"
+"1ayIJWNdkkN0M0O5ZR4zoUFbFIsa9F6kifc8EbAUVFO8m6lz7YYeaArji9aqx65y\r\n"
+"q8bvmN4cVIslzFPlu7BQZ+hB30ShTB7cuCyPR8KVuKfrHkWSY3eT8WsvqoQk/sIk\r\n"
+"fxIwZQVJO6alFdojeCQX4zMhbFRCsX6JVb+GXlSAp4NxLyOEux9sFxakt3rK1CKM\r\n"
+"jWcCAwEAAaNgMF4wHwYDVR0jBBgwFoAUWnAzbpvTf2IU9GClpcDwRaVQj80wHQYD\r\n"
+"VR0OBBYEFNf1K0KUJU9QiCFOLLWx5PsknCyTMAwGA1UdEwEB/wQCMAAwDgYDVR0P\r\n"
+"AQH/BAQDAgeAMA0GCSqGSIb3DQEBCwUAA4IBAQA7UEQOJCuk25/G+y09/DlV9woA\r\n"
+"ok1G7JM8ifJX7yrC6egtDYNZ8loC5YOajv7mYGcn1Qhv/lyFB9lsnfjuR5uTN94t\r\n"
+"XIzovZM6efofa9ghaLW/hsRIyyTEXNo16rJDYRr1GsnZRMAAiWN4h0bYkjEyoPwQ\r\n"
+"uYHkVSgutxDILGOMew78zS/L4zqsLgP0Fg4TBKyysOwzfYIyz2+x+bbUvSeNW5PD\r\n"
+"gwuh+tXlbU5Y7zPPP2jsnFfhjdDBwcK+n+FsFgMEoPfYIOkuRDPBZ8sBYnaEO2VS\r\n"
+"oN1r1l5thsHgj3cnkFmK2MBTzk8mrdmpZvDjX3YBc0GIG2H3bR1RsCSA/8Jx\r\n"
+"-----END CERTIFICATE-----\r\n";
+
+// AWS IoT device private key (ECC)
+const char *client_key = 
+"-----BEGIN RSA PRIVATE KEY-----\r\n"
+"MIIEpAIBAAKCAQEAmnuVt5Pesl0mRW7JJzEZPuc7//pvDfl9DQDZ8vp0b5fhQIai\r\n"
+"KaB3sz9F23MghiBh0oqJNHdJikngz0LLhVAi5jUtf5FsNTVTy1ToORDi//AI547r\r\n"
+"DL7G2FnLE5gKYt+3z+MIwalVDCkkenMd/NbVrIglY12SQ3QzQ7llHjOhQVsUixr0\r\n"
+"XqSJ9zwRsBRUU7ybqXPthh5oCuOL1qrHrnKrxu+Y3hxUiyXMU+W7sFBn6EHfRKFM\r\n"
+"Hty4LI9HwpW4p+seRZJjd5Pxay+qhCT+wiR/EjBlBUk7pqUV2iN4JBfjMyFsVEKx\r\n"
+"folVv4ZeVICng3EvI4S7H2wXFqS3esrUIoyNZwIDAQABAoIBABkMJLBJN3hwBf6I\r\n"
+"AfFq0o8SavYMIul/JDlxg+UTmsFlPM57hdt9+yqC/c6hEgrtQS8j6y8okDHt3Jd+\r\n"
+"WwVYgvAUezYN3B+cb+Ot9qEaDdQ1lRwGXjII1LDLjlO0+Soi3+jDBO5xiCqamSGJ\r\n"
+"fLk8FBUPVhCQYWCyfIVkj/KfqGuyGk6wEYfq4XnC/0DSMRl3NXxcbosp19bLIzDk\r\n"
+"8vHv+p6mXfSlEzForYnRLrtGY1Agwp+xweEeVIRGStN0w60xmI2mqdKd5yd6/g7Q\r\n"
+"/hIsfIDjUGbdR4FjmynAAuBw8dbmz6WpkQOXdT4igFQxsnrkEb987LdtcGRjICAc\r\n"
+"eZUi3SECgYEAzubpyscl0N6bfMaO68VlKN8KRJ3LHmfqNmCvLBfrA018sBwRWBRt\r\n"
+"EpwlJm/+5bbQ2MQrlTKHxgr5/8Jnsou9vejzrH94kYL33dq0hHgDKMJJlvKAGDAN\r\n"
+"GpOhv3jyecpVFbvK9cxDG7YOen3FUryMckQ805ijHtzozb9R84IE4p8CgYEAvyRB\r\n"
+"WM/ogDlVJlXBTXwrPbPdYBBCo96NvXDGj7albBXH/K6A8ZxbLZZwog6dMOURji0X\r\n"
+"xD+7lf1IBCoDWqAS1VJgL1lx0lu19JxbNRHWloIEW9NV38wXzLKBnCIFBopFK3Wy\r\n"
+"sZkcbmwnmtLgXkFEUaA9ijwADEYtUzmN8Owq6DkCgYEArwDf1VW3JcF0kQi90Kzp\r\n"
+"ULW/UKSLLs/EanRDFq+wZ929zpQfE3pLe8c5IRbv6ktEwWTEXHEeKKQWK3+7CGls\r\n"
+"d1q36Tr0t1eo4i1gLP/55BrZ9eRt9oeGPemLkZHyvpMmfriWBmvcg27tNix1n/K9\r\n"
+"dNVFAdEEgFFoVMczwR1Dlo8CgYA0VCKnw9OtNwT+x79yDSpxbAqRQCJeZpF7aaKS\r\n"
+"ubg0DQqBPO0EOIAlzOftFf8m4a+asvGswp4ChCLxMOdWKji9uh2nGN+2bXE1FJFL\r\n"
+"yCRtdA7pbMQ3ztI9MimVqyKhFb22FjTjtj04Zde55T2T0F550lrGu4Jv2c6S2FDp\r\n"
+"wl5E0QKBgQCWe+eqXFXLRR64ydmT3Aq/Epey9JgPwMxzJx0Ij8fai3xEPKypIbYd\r\n"
+"xTncO9BUTqKsuUEysa8yogRQzP0NT9ImOMd4I5c7/IG9p2swXn4fAxKo3yrO+s4A\r\n"
+"opWBNVmooaSs5d0vor/yJ18FSTiB9/If/YJORK75VfD/jf6L/TDgZg==\r\n"
+"-----END RSA PRIVATE KEY-----\r\n";

@@ -1,6 +1,13 @@
 PROGRAM=izi8266
-EXTRA_COMPONENTS = extras/i2s_dma
+EXTRA_COMPONENTS = extras/i2s_dma extras/paho_mqtt_c extras/mbedtls extras/spiffs
 FLASH_SIZE = 32
 
+
+# spiffs configuration
+SPIFFS_BASE_ADDR = 0x200000
+SPIFFS_SIZE = 0x100000
+
 include ../esp-open-rtos/common.mk
+ 
+$(eval $(call make_spiffs_image,files))
 
