@@ -2,6 +2,8 @@
  * Derived from examples/mqtt_client/mqtt_client.c - added TLS1.2 support and some minor modifications.
  */
 #define LWIP_POSIX_SOCKETS_IO_NAMES 0
+#define IDEB 
+#define IDEB2
 
 #include "espressif/esp_common.h"
 #include "esp/uart.h"
@@ -22,12 +24,13 @@
 #include "spiffs.h"
 #include "esp_spiffs.h"
 
+#include "i2s_dma/i2s_dma.h"
+
 #include <paho_mqtt_c/MQTTESP8266.h>
 #include <paho_mqtt_c/MQTTClient.h>
 
 // this must be ahead of any mbedtls header files so the local mbedtls/config.h can be properly referenced
 #include "ssl_connection.h"
-
 
 #include "lwip/err.h"
 #include "lwip/sockets.h"
@@ -52,6 +55,38 @@ static int ssl_reset;
 static SSLConnection *ssl_conn;
 static xQueueHandle publish_queue;
 
+
+// Very simple WAV header, ignores most fields
+typedef struct __attribute__((packed)) {
+uint8_t ignore_0[22];
+uint16_t num_channels;
+uint32_t sample_rate;
+uint8_t ignore_1[6];
+uint16_t bits_per_sample;
+uint8_t ignore_2[4];
+uint32_t data_size;
+uint8_t data[];
+} dumb_wav_header_t;
+
+// When samples are not sent fast enough underrun condition occurs
+volatile uint32_t underrun_counter = 0;
+volatile uint32_t filebuf_underrun = 0;
+
+#define DMA_BUFFER_SIZE         2048
+#define DMA_QUEUE_SIZE          4
+#define FILE_BUFFER_SIZE 1024
+
+// Circular list of descriptors
+static dma_descriptor_t dma_block_list[DMA_QUEUE_SIZE];
+
+// Array of buffers for circular list of descriptors
+static uint8_t dma_buffer[DMA_QUEUE_SIZE][DMA_BUFFER_SIZE];
+
+// Queue of empty DMA blocks
+static xQueueHandle dma_queue;
+
+
+//tasks code
 static void beat_task(void *pvParameters) {
     char msg[16];
     int count = 0;
@@ -353,7 +388,7 @@ void http_get_task(void *pvParameters)
             bzero(recv_buf, 128);
             r = lwip_read(s, recv_buf, 127);
             if(r > 0) {
-                printf("%s", recv_buf);
+              //  printf("%s", recv_buf);
             }
         } while(r > 0);
 
@@ -365,11 +400,111 @@ void http_get_task(void *pvParameters)
         lwip_close(s);
         printf("successes = %d failures = %d\r\n", successes, failures);
         for(int countdown = 10; countdown >= 0; countdown--) {
-            printf("%d... ", countdown);
+            //printf("%d... ", countdown);
             vTaskDelay(1000 / portTICK_RATE_MS);
         }
         printf("\r\nStarting again!\r\n");
     }
+}
+
+
+
+
+
+/**
+ * Create a circular list of DMA descriptors
+ */
+static inline void init_descriptors_list()
+{
+    memset(dma_buffer, 0, DMA_QUEUE_SIZE * DMA_BUFFER_SIZE);
+
+    for (int i = 0; i < DMA_QUEUE_SIZE; i++) {
+        dma_block_list[i].owner = 1;
+        dma_block_list[i].eof = 1;
+        dma_block_list[i].sub_sof = 0;
+        dma_block_list[i].unused = 0;
+        dma_block_list[i].buf_ptr = dma_buffer[i];
+        dma_block_list[i].datalen = DMA_BUFFER_SIZE;
+        dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
+        if (i == (DMA_QUEUE_SIZE - 1)) {
+            dma_block_list[i].next_link_ptr = &dma_block_list[0];
+        } else {
+            dma_block_list[i].next_link_ptr = &dma_block_list[i + 1];
+        }
+    }
+
+    // The queue depth is one smaller than the amount of buffers we have,
+    // because there's always a buffer that is being used by the DMA subsystem
+    // *right now* and we don't want to be able to write to that simultaneously
+    dma_queue = xQueueCreate(DMA_QUEUE_SIZE - 1, sizeof(uint8_t*));
+}
+
+// DMA interrupt handler. It is called each time a DMA block is finished processing.
+static void dma_isr_handler(void)
+{
+    portBASE_TYPE task_awoken = pdFALSE;
+
+    if (i2s_dma_is_eof_interrupt()) {
+        dma_descriptor_t *descr = i2s_dma_get_eof_descriptor();
+
+        if (xQueueIsQueueFullFromISR(dma_queue)) {
+            // List of empty blocks is full. Sender don't send data fast enough.
+            int dummy;
+            underrun_counter++;
+            // Discard top of the queue
+            xQueueReceiveFromISR(dma_queue, &dummy, &task_awoken);
+        }
+        // Push the processed buffer to the queue so sender can refill it.
+        xQueueSendFromISR(dma_queue, (void*)(&descr->buf_ptr), &task_awoken);
+    }
+    i2s_dma_clear_interrupt();
+
+    portEND_SWITCHING_ISR(task_awoken);
+}
+
+
+static bool play_data(int fd)
+{
+    uint8_t *curr_dma_buf;
+
+    // Get a free block from the DMA queue. This call will suspend the task
+    // until a free block is available in the queue.
+    if (xQueueReceive(dma_queue, &curr_dma_buf, portMAX_DELAY) == pdFALSE) {
+        // Or timeout occurs
+        printf("Couldn't get free blocks to push data\n");
+        return false;
+    }
+    // convert 1 channel to 2 channels on the fly
+    // by inserting a null word every other word
+    int read_bytes = read(fd, file_buf, DMA_BUFFER_SIZE/2);
+    if (read_bytes<=0) return false;
+
+    for (int i=0;i<DMA_BUFFER_SIZE/2;i+=2) {
+      curr_dma_buf[i*2]  =file_buf[+i];
+      curr_dma_buf[i*2+1]=file_buf[i+1];
+      curr_dma_buf[i*2+2]=0;
+      curr_dma_buf[i*2+3]=0;
+    }
+
+    return true;
+}
+
+void tskplay(void *pvParameters)
+{
+    printf("I am the king task, let me do my job\n");
+    while (!eof) {
+        i2s_dma_start(dma_block_list);
+        while (play_data(0)) {};
+        i2s_dma_stop();
+        if (!eof) {
+          filebuf_underrun++;
+          IDEB printf("missing data ################################################################################# :-(\n");
+          while (abs(circ_write-circ_read) < 1024) { vTaskDelay(1/portTICK_RATE_MS); }
+        }
+    }
+    printf("eof... killing task");
+    player_running=false;
+    vTaskDelete(NULL);
 }
 
 
