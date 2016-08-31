@@ -79,6 +79,11 @@ static int ssl_reset;
 static SSLConnection _ssl_conn;
 static SSLConnection *ssl_conn=&_ssl_conn;
 static xQueueHandle publish_queue;
+MQTTClient client;
+    struct Network network;
+    uint8_t mqtt_buf[100];
+    uint8_t mqtt_readbuf[100];
+    MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
 
 
 // Very simple WAV header, ignores most fields
@@ -97,7 +102,7 @@ uint8_t data[];
 volatile uint32_t underrun_counter = 0;
 
 #define DMA_BUFFER_SIZE         2048
-#define DMA_QUEUE_SIZE          3
+#define DMA_QUEUE_SIZE          4
 
 // Circular list of descriptors
 static dma_descriptor_t dma_block_list[DMA_QUEUE_SIZE];
@@ -400,25 +405,21 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
 
 static void mqtt_task(void *pvParameters) {
     int ret = 0;
-    struct Network network;
-    MQTTClient client = DefaultClient;
     char mqtt_client_id[20];
-    uint8_t mqtt_buf[100];
-    uint8_t mqtt_readbuf[100];
-    MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
 
+    memset(&client, 0 , sizeof(MQTTClient));
     memset(mqtt_client_id, 0, sizeof(mqtt_client_id));
     strcpy(mqtt_client_id, "ESP-");
     strcat(mqtt_client_id, get_my_id());
 
-//    ssl_conn = (SSLConnection *) malloc(sizeof(SSLConnection));
+    printf("%s: started\n", __func__);
+
     while (1) {
         if (!wifi_alive) {
             vTaskDelay(1000 / portTICK_RATE_MS);
             continue;
         }
 
-        printf("%s: started\n", __func__);
         ssl_reset = 0;
         ssl_init(ssl_conn);
         ssl_conn->ca_cert_str = ca_cert;
@@ -457,10 +458,24 @@ static void mqtt_task(void *pvParameters) {
             continue;
         }
         printf("done sending MQTT connect\n");
+        break;
+    }
+    vTaskDelete(NULL);
+}
+
+
+
+void mqtt_loop_task() {
+
+    int ret = 0;
+
+    printf("%s: started\n", __func__);
+
         MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
         xQueueReset(publish_queue);
 
         while (wifi_alive && !ssl_reset) {
+
             char msg[64];
             while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
                 portTickType task_tick = xTaskGetTickCount();
@@ -489,7 +504,7 @@ static void mqtt_task(void *pvParameters) {
         }
         printf("Connection dropped, request restart\n");
         ssl_destroy(ssl_conn);
-    }
+    
 }
 
 static void wifi_task(void *pvParameters) {
@@ -632,11 +647,17 @@ void http_get_task(void *pvParameters)
 }
 
 void tskdelayed(void *pvParameters) {
+    int rc;
     vTaskDelay(35000 / portTICK_RATE_MS);
     printf("Starting delayed tasks\n");
     print_mem_status(__func__);
     xTaskCreate(&http_get_task, (signed char *)"get_task", 256, NULL, PRIO_GETHTTP, NULL);
     xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 256, TADA_FILE_NAME, PRIO_PLAYER, NULL);
+    rc=xTaskCreate(&mqtt_loop_task, (signed char *)"mqtt_loop_task", 300, NULL, PRIO_MQTT, NULL);
+    if (rc!=pdPASS) printf ("failed to start mqtt loop");
+
+    xTaskCreate(&beat_task, (int8_t *) "beat_task", 256, NULL, PRIO_BEAT, NULL);
+ 
     vTaskDelete(NULL);
 }
 
@@ -658,7 +679,6 @@ void user_init(void) {
 
 // init tasks
     xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 200, NULL, PRIO_WIFI, NULL);
-    xTaskCreate(&beat_task, (int8_t *) "beat_task", 256, NULL, PRIO_BEAT, NULL);
     xTaskCreate(&mqtt_task, (int8_t *) "mqtt_task", 1536, NULL, PRIO_MQTT, NULL);
     xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_OTHER, NULL);
 }

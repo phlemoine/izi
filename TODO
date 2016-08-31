@@ -1,3 +1,3 @@
 add download
-split mqtt init from publisher. so i can save on task's stack size
-
+handle a queue for playing audio files
+allocate dma buffer to the max, with a min of 3
