@@ -31,7 +31,6 @@
  */
 #ifndef __LWIPOPTS_H__
 #define __LWIPOPTS_H__
-
 #define LWIP_ESP                            1
 #define ESP_RTOS                            1
 #define PBUF_RSV_FOR_WLAN                   1
@@ -410,12 +409,12 @@
 /**
  * SOCKETS_DEBUG: Enable debugging in sockets.c.
  */
-#define SOCKETS_DEBUG                   LWIP_DBG_OFF
+#define SOCKETS_DEBUG                   LWIP_DBG_ON
 
 /**
  * IP_DEBUG: Enable debugging for IP.
  */
-#define IP_DEBUG                        LWIP_DBG_OFF
+#define IP_DEBUG                        LWIP_DBG_ON
 
 /**
  * MEMP_DEBUG: Enable debugging in memp.c.

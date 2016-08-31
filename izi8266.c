@@ -6,7 +6,9 @@
 #define IDEB2 if(0)
 #define IERR
 
-#include "espressif/esp_common.h"
+
+#include "lwip/lwipopts.h"
+//#include "espressif/esp_common.h"
 #include "esp/uart.h"
 
 #include <string.h>
@@ -16,8 +18,9 @@
 #include <queue.h>
 #include <ssid_config.h>
 
-#include <espressif/esp_sta.h>
+#include <espressif/esp_system.h>
 #include <espressif/esp_wifi.h>
+#include <espressif/esp_sta.h>
 
 #include "fcntl.h"
 #include "unistd.h"
@@ -40,11 +43,17 @@
 #include "lwip/dns.h"
 
 // program const
-#define WEB_SERVER "chainxor.org"
 #define WEB_PORT 80
-#define HOST_ADDRESS   "ec2-52-90-85-171.compute-1.amazonaws.com"
-#define HOST_PATH      "/sampledir/"
-#define WEB_SERVER HOST_ADDRESS
+#if 0
+#define HOST_ADDRESS "chainxor.org"
+#define HOST_PATH    "/"
+#define FILE_NAME    "index.html"
+#endif
+#if 1
+#define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
+#define HOST_PATH    "/sampledir/"
+#define FILE_NAME    "test.txt"
+#endif
 
 #define MQTT_PUB_TOPIC "esp8266/status"
 #define MQTT_SUB_TOPIC "esp8266/control"
@@ -54,8 +63,12 @@
 #define LED_ON  0
 #define TADA_FILE_NAME "tada.wav"
 
-#define PRIO_PLAYER 1
-#define PRIO_MQTT 5
+#define PRIO_PLAYER 2
+#define PRIO_MQTT 2
+#define PRIO_GETHTTP 3
+#define PRIO_WIFI  5
+#define PRIO_BEAT  4
+#define PRIO_OTHER 6
 
 
 /* certs, key, and endpoint */
@@ -116,7 +129,6 @@ bool file_exist(char* filename)
 static inline bool init_descriptors_list()
 {
     print_mem_status(__func__);
-    vTaskDelay(5000 / portTICK_RATE_MS);
 
     for (int i = 0; i < DMA_QUEUE_SIZE; i++) {
         dma_block_list[i].owner = 1;
@@ -125,12 +137,13 @@ static inline bool init_descriptors_list()
         dma_block_list[i].unused = 0;
         dma_block_list[i].buf_ptr = pvPortMalloc(DMA_BUFFER_SIZE);
         if (dma_block_list[i].buf_ptr == NULL) {
-            print_mem_status(__func__);
-            for(int k=0;k<i;k++) vPortFree (dma_block_list[i].buf_ptr);
+            for(int k=0;k<i;k++) vPortFree (dma_block_list[k].buf_ptr);
+            printf("alloc failed: %d - ",i);
+            print_mem_status("");
             return false; 
         } else {
-            printf("alloc ok: %d\n",i);
-            print_mem_status(__func__);
+            printf("alloc ok: %d - ",i);
+            print_mem_status("");
         }
         memset(dma_block_list[i].buf_ptr, 0, DMA_BUFFER_SIZE);
         dma_block_list[i].datalen = DMA_BUFFER_SIZE;
@@ -250,7 +263,7 @@ int playback_wav(char *filename) {
     int chan = wav_header.num_channels;
     // done with init and finding atual data. start playback
     if (!init_descriptors_list() ) { 
-        IERR printf("%s: error init descriptors\n",__func__);
+        IERR printf("%s: error init_descriptors\n",__func__);
         close(fdr);
         return -3;
     } 
@@ -298,11 +311,11 @@ static void beat_task(void *pvParameters) {
             continue;
         }
 
-        IDEB printf("%s: Schedule to publish\r\n",__func__);
+        IDEB printf("%s: Schedule to publish\n",__func__);
 
         snprintf(msg, sizeof(msg), "%d", count);
         if (xQueueSend(publish_queue, (void *) msg, 0) == pdFALSE) {
-            IERR printf("Publish queue overflow\r\n");
+            IERR printf("Publish queue overflow\n");
         }
 
         vTaskDelay(10000 / portTICK_RATE_MS);
@@ -320,13 +333,13 @@ static void topic_received(MessageData *md) {
     printf(" = ");
     for (i = 0; i < (int) message->payloadlen; ++i)
         printf("%c", ((char *) (message->payload))[i]);
-    printf("\r\n");
+    printf("\n");
 
     if (!strncmp(message->payload, "on", 2)) {
-        printf("Turning on LED\r\n");
+        printf("Turning on LED\n");
         gpio_write(GPIO_BLUE_LED, LED_ON);
     } else if (!strncmp(message->payload, "off", 3)) {
-        printf("Turning off LED\r\n");
+        printf("Turning off LED\n");
         gpio_write(GPIO_BLUE_LED, LED_OFF);
     } else if (!strncmp(message->payload+4, ".wav", 4)) {
         ((char*)message->payload)[8]=0;
@@ -367,7 +380,7 @@ static int mqtt_ssl_read(Network* n, unsigned char* buffer, int len,
             && (r != MBEDTLS_ERR_SSL_WANT_READ
                     && r != MBEDTLS_ERR_SSL_WANT_WRITE
                     && r != MBEDTLS_ERR_SSL_TIMEOUT)) {
-        printf("%s: TLS read error (%d), resetting\n\r", __func__, r);
+        printf("%s: TLS read error (%d), resetting\n", __func__, r);
         ssl_reset = 1;
     };
     return r;
@@ -379,7 +392,7 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
     if (r <= 0
             && (r != MBEDTLS_ERR_SSL_WANT_READ
                     && r != MBEDTLS_ERR_SSL_WANT_WRITE)) {
-        printf("%s: TLS write error (%d), resetting\n\r", __func__, r);
+        printf("%s: TLS write error (%d), resetting\n", __func__, r);
         ssl_reset = 1;
     }
     return r;
@@ -405,7 +418,7 @@ static void mqtt_task(void *pvParameters) {
             continue;
         }
 
-        printf("%s: started\n\r", __func__);
+        printf("%s: started\n", __func__);
         ssl_reset = 0;
         ssl_init(ssl_conn);
         ssl_conn->ca_cert_str = ca_cert;
@@ -421,11 +434,11 @@ static void mqtt_task(void *pvParameters) {
         ret = ssl_connect(ssl_conn, client_endpoint, MQTT_PORT);
 
         if (ret) {
-            printf("error: %d\n\r", ret);
+            printf("error connectig to MQTT server: %d\n", ret);
             ssl_destroy(ssl_conn);
             continue;
         }
-        printf("done\n\r");
+        IDEB printf("Connected to MQTT server\n");
         NewMQTTClient(&client, &network, 5000, mqtt_buf, 100, mqtt_readbuf,
                 100);
 
@@ -436,14 +449,14 @@ static void mqtt_task(void *pvParameters) {
         data.username.cstring = NULL;
         data.password.cstring = NULL;
         data.keepAliveInterval = 1000;
-        printf("Send MQTT connect ... ");
+        printf("Send MQTT connect ...\n");
         ret = MQTTConnect(&client, &data);
         if (ret) {
-            printf("error: %d\n\r", ret);
+            printf("error sending MQTT connect: %d\n", ret);
             ssl_destroy(ssl_conn);
             continue;
         }
-        printf("done\r\n");
+        printf("done sending MQTT connect\n");
         MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
         xQueueReset(publish_queue);
 
@@ -455,7 +468,7 @@ static void mqtt_task(void *pvParameters) {
                 uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
                 snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %u",
                         task_tick, free_heap, free_stack * 4);
-                printf("%s: Publishing: %s\r\n",__func__, msg);
+                printf("%s: Publishing: %s\n",__func__, msg);
 
                 MQTTMessage message;
                 message.payload = msg;
@@ -474,7 +487,7 @@ static void mqtt_task(void *pvParameters) {
             if (ret == DISCONNECTED)
                 break;
         }
-        printf("Connection dropped, request restart\n\r");
+        printf("Connection dropped, request restart\n");
         ssl_destroy(ssl_conn);
     }
 }
@@ -484,7 +497,7 @@ static void wifi_task(void *pvParameters) {
     uint8_t retries = 30;
     struct sdk_station_config config = { .ssid = WIFI_SSID, .password = WIFI_PASS, };
 
-    printf("%s: Connecting to WiFi\n\r", __func__);
+    printf("%s: Connecting to WiFi\n", __func__);
     sdk_wifi_set_opmode (STATION_MODE);
     sdk_wifi_station_set_config(&config);
 
@@ -493,15 +506,15 @@ static void wifi_task(void *pvParameters) {
 
         while ((status != STATION_GOT_IP) && (retries)) {
             status = sdk_wifi_station_get_connect_status();
-            printf("%s: status = %d\n\r", __func__, status);
+            printf("%s: status = %d\n", __func__, status);
             if (status == STATION_WRONG_PASSWORD) {
-                printf("WiFi: wrong password\n\r");
+                printf("WiFi: wrong password\n");
                 break;
             } else if (status == STATION_NO_AP_FOUND) {
-                printf("WiFi: AP not found\n\r");
+                printf("WiFi: AP not found\n");
                 break;
             } else if (status == STATION_CONNECT_FAIL) {
-                printf("WiFi: connection failed\r\n");
+                printf("WiFi: connection failed\n");
                 break;
             }
             vTaskDelay(1000 / portTICK_RATE_MS);
@@ -511,7 +524,7 @@ static void wifi_task(void *pvParameters) {
         while ((status = sdk_wifi_station_get_connect_status())
                 == STATION_GOT_IP) {
             if (wifi_alive == 0) {
-                printf("WiFi: Connected\n\r");
+                printf("WiFi: Connected\n");
                 wifi_alive = 1;
             }
             vTaskDelay(5000 / portTICK_RATE_MS);
@@ -519,7 +532,7 @@ static void wifi_task(void *pvParameters) {
         }
 
         wifi_alive = 0;
-        printf("WiFi: disconnected\n\r");
+        printf("WiFi: disconnected\n");
         vTaskDelay(1000 / portTICK_RATE_MS);
     }
 }
@@ -527,7 +540,9 @@ static void wifi_task(void *pvParameters) {
 void http_get_task(void *pvParameters)
 {
     int successes = 0, failures = 0;
-    printf("HTTP get task starting...\r\n");
+    portTickType task_tick,prev_tick;
+
+    printf("%s: task starting... reading file %s%s%s\n",__func__,HOST_ADDRESS,HOST_PATH,FILE_NAME);
 
     while(1) {
         const struct addrinfo hints = {
@@ -536,11 +551,11 @@ void http_get_task(void *pvParameters)
         };
         struct addrinfo *res;
 
-        printf("Running DNS lookup for %s...\r\n", WEB_SERVER);
-        int err = getaddrinfo(WEB_SERVER, "80", &hints, &res);
+        printf("%s: Running DNS lookup for %s...\n", __func__, HOST_ADDRESS);
+        int err = getaddrinfo(HOST_ADDRESS, "80", &hints, &res);
 
         if(err != 0 || res == NULL) {
-            printf("DNS lookup failed err=%d res=%p\r\n", err, res);
+            printf("DNS lookup failed err=%d res=%p\n", err, res);
             if(res)
                 freeaddrinfo(res);
             vTaskDelay(1000 / portTICK_RATE_MS);
@@ -549,61 +564,68 @@ void http_get_task(void *pvParameters)
         }
         /* Note: inet_ntoa is non-reentrant, look at ipaddr_ntoa_r for "real" code */
         struct in_addr *addr = &((struct sockaddr_in *)res->ai_addr)->sin_addr;
-        printf("DNS lookup succeeded. IP=%s\r\n", inet_ntoa(*addr));
+        printf("%s: DNS lookup succeeded. IP=%s\n", __func__, inet_ntoa(*addr));
 
         int s = socket(res->ai_family, res->ai_socktype, 0);
         if(s < 0) {
-            printf("... Failed to allocate socket.\r\n");
+            printf("... Failed to allocate socket.\n");
             freeaddrinfo(res);
             vTaskDelay(1000 / portTICK_RATE_MS);
             failures++;
             continue;
         }
 
-        printf("... allocated socket\r\n");
+        printf("... allocated socket\n");
 
         if(connect(s, res->ai_addr, res->ai_addrlen) != 0) {
             lwip_close(s);
             freeaddrinfo(res);
-            printf("... socket connect failed.\r\n");
+            printf("... socket connect failed.\n");
             vTaskDelay(4000 / portTICK_RATE_MS);
             failures++;
             continue;
         }
 
-        printf("... connected\r\n");
+        printf("... socket connected\n");
         freeaddrinfo(res);
 
         const char *req =
-            "GET http://"WEB_SERVER"\r\n"
-            "User-Agent: esp-open-rtos/0.1 esp8266\r\n"
-            "\r\n";
+            "GET "HOST_PATH""FILE_NAME
+            " HTTP/1.0\r\nHost: "HOST_ADDRESS
+            "\r\n\r\n";
         if (lwip_write(s, req, strlen(req)) < 0) {
-            printf("... socket send failed\r\n");
+            printf("... socket send failed\n");
             lwip_close(s);
             vTaskDelay(4000 / portTICK_RATE_MS);
             failures++;
             continue;
         }
-        printf("... socket send success\r\n");
+        printf("... socket send success\n");
 
         static char recv_buf[128];
-        int r;
+        int r,rr=0;
+        task_tick = xTaskGetTickCount();
         do {
             bzero(recv_buf, 128);
             r = lwip_read(s, recv_buf, 127);
             if(r > 0) {
                 IDEB2 printf("%s", recv_buf);
+                IDEB2 printf("received %d\n",r);
             }
+            rr+=r;
         } while(r > 0);
 
-        printf("... done reading from socket. Last read return=%d errno=%d\r\n", r, errno);
+        prev_tick = task_tick;
+        task_tick = xTaskGetTickCount();
+        printf("... done reading socket: received %d bytes in %u\n", rr, task_tick-prev_tick);
+
+//        printf("... done reading from socket. Last read return=%d errno=%d\n", r, errno);
         if(r != 0)
             failures++;
         else
             successes++;
         lwip_close(s);
-        printf("successes = %d failures = %d\r\n", successes, failures);
+        printf("successes = %d failures = %d\n", successes, failures);
         vTaskDelay(10000 / portTICK_RATE_MS);
         print_mem_status(__func__);
     }
@@ -613,7 +635,7 @@ void tskdelayed(void *pvParameters) {
     vTaskDelay(35000 / portTICK_RATE_MS);
     printf("Starting delayed tasks\n");
     print_mem_status(__func__);
-    xTaskCreate(&http_get_task, (signed char *)"get_task", 256, NULL, 2, NULL);
+    xTaskCreate(&http_get_task, (signed char *)"get_task", 256, NULL, PRIO_GETHTTP, NULL);
     xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 256, TADA_FILE_NAME, PRIO_PLAYER, NULL);
     vTaskDelete(NULL);
 }
@@ -635,9 +657,9 @@ void user_init(void) {
     gpio_write (GPIO_BLUE_LED, LED_OFF);
 
 // init tasks
-    xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 200, NULL, 2, NULL);
-    xTaskCreate(&beat_task, (int8_t *) "beat_task", 256, NULL, 2, NULL);
-    xTaskCreate(&mqtt_task, (int8_t *) "mqtt_task", 1536, NULL, 2, NULL);
-    xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, 2, NULL);
+    xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 200, NULL, PRIO_WIFI, NULL);
+    xTaskCreate(&beat_task, (int8_t *) "beat_task", 256, NULL, PRIO_BEAT, NULL);
+    xTaskCreate(&mqtt_task, (int8_t *) "mqtt_task", 1536, NULL, PRIO_MQTT, NULL);
+    xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_OTHER, NULL);
 }
 
