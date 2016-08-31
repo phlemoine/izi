@@ -403,7 +403,50 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
     return r;
 }
 
-static void mqtt_task(void *pvParameters) {
+
+void mqtt_loop_task() {
+
+    int ret = 0;
+
+    printf("%s: started\n", __func__);
+
+        MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
+        xQueueReset(publish_queue);
+
+        while (wifi_alive && !ssl_reset) {
+
+            char msg[64];
+            while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
+                portTickType task_tick = xTaskGetTickCount();
+                uint32_t free_heap = xPortGetFreeHeapSize();
+                uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
+                snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %u",
+                        task_tick, free_heap, free_stack * 4);
+                printf("%s: Publishing: %s\n",__func__, msg);
+
+                MQTTMessage message;
+                message.payload = msg;
+                message.payloadlen = strlen(msg);
+                message.dup = 0;
+                message.qos = QOS1;
+                message.retained = 0;
+                ret = MQTTPublish(&client, MQTT_PUB_TOPIC, &message);
+                if (ret != SUCCESS) {
+                    printf("error while publishing message: %d\n", ret);
+                    break;
+                }
+            }
+
+            ret = MQTTYield(&client, 1000);
+            if (ret == DISCONNECTED)
+                break;
+        }
+        printf("Connection dropped, request restart\n");
+        ssl_destroy(ssl_conn);
+    
+}
+
+static void mqtt_task_init(void *pvParameters) {
     int ret = 0;
     char mqtt_client_id[20];
 
@@ -460,51 +503,13 @@ static void mqtt_task(void *pvParameters) {
         printf("done sending MQTT connect\n");
         break;
     }
+
+    ret=xTaskCreate(&mqtt_loop_task, (signed char *)"mqtt_loop_task", 300, NULL, PRIO_MQTT, NULL);
+    if (ret!=pdPASS) printf ("failed to start mqtt loop");
+    ret=xTaskCreate(&beat_task, (int8_t *) "beat_task", 256, NULL, PRIO_BEAT, NULL);
+    if (ret!=pdPASS) printf ("failed to start mqtt beat");
+
     vTaskDelete(NULL);
-}
-
-
-
-void mqtt_loop_task() {
-
-    int ret = 0;
-
-    printf("%s: started\n", __func__);
-
-        MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
-        xQueueReset(publish_queue);
-
-        while (wifi_alive && !ssl_reset) {
-
-            char msg[64];
-            while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
-                portTickType task_tick = xTaskGetTickCount();
-                uint32_t free_heap = xPortGetFreeHeapSize();
-                uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
-                snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %u",
-                        task_tick, free_heap, free_stack * 4);
-                printf("%s: Publishing: %s\n",__func__, msg);
-
-                MQTTMessage message;
-                message.payload = msg;
-                message.payloadlen = strlen(msg);
-                message.dup = 0;
-                message.qos = QOS1;
-                message.retained = 0;
-                ret = MQTTPublish(&client, MQTT_PUB_TOPIC, &message);
-                if (ret != SUCCESS) {
-                    printf("error while publishing message: %d\n", ret);
-                    break;
-                }
-            }
-
-            ret = MQTTYield(&client, 1000);
-            if (ret == DISCONNECTED)
-                break;
-        }
-        printf("Connection dropped, request restart\n");
-        ssl_destroy(ssl_conn);
-    
 }
 
 static void wifi_task(void *pvParameters) {
@@ -648,16 +653,25 @@ void http_get_task(void *pvParameters)
 
 void tskdelayed(void *pvParameters) {
     int rc;
-    vTaskDelay(35000 / portTICK_RATE_MS);
-    printf("Starting delayed tasks\n");
+// init tasks
+// group 1
     print_mem_status(__func__);
-    xTaskCreate(&http_get_task, (signed char *)"get_task", 256, NULL, PRIO_GETHTTP, NULL);
-    xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 256, TADA_FILE_NAME, PRIO_PLAYER, NULL);
-    rc=xTaskCreate(&mqtt_loop_task, (signed char *)"mqtt_loop_task", 300, NULL, PRIO_MQTT, NULL);
-    if (rc!=pdPASS) printf ("failed to start mqtt loop");
-
-    xTaskCreate(&beat_task, (int8_t *) "beat_task", 256, NULL, PRIO_BEAT, NULL);
- 
+    rc=xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 256, TADA_FILE_NAME, PRIO_PLAYER, NULL);
+    if (rc!=pdPASS) printf("Error in creating task");
+    rc=xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 200, NULL, PRIO_WIFI, NULL);
+    if (rc!=pdPASS) printf("Error in creating task");
+// group 2
+    vTaskDelay(5000 / portTICK_RATE_MS);
+    print_mem_status(__func__);
+    rc=xTaskCreate(&mqtt_task_init, (int8_t *) "mqtt_task_init", 1536, NULL, PRIO_MQTT, NULL);
+    if (rc!=pdPASS) printf("Error in creating task");
+// group 3
+    vTaskDelay(35000 / portTICK_RATE_MS);
+    print_mem_status(__func__);
+    rc=xTaskCreate(&http_get_task, (signed char *)"get_task", 256, NULL, PRIO_GETHTTP, NULL);
+    if (rc!=pdPASS) printf("Error in creating task");
+// all done 
+// TODO: wait here for mqtt loop to exit ... this will mean it needs a reinit... loop on mqtt init
     vTaskDelete(NULL);
 }
 
@@ -678,8 +692,6 @@ void user_init(void) {
     gpio_write (GPIO_BLUE_LED, LED_OFF);
 
 // init tasks
-    xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 200, NULL, PRIO_WIFI, NULL);
-    xTaskCreate(&mqtt_task, (int8_t *) "mqtt_task", 1536, NULL, PRIO_MQTT, NULL);
     xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_OTHER, NULL);
 }
 
