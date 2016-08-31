@@ -3,7 +3,8 @@
  */
 #define LWIP_POSIX_SOCKETS_IO_NAMES 0
 #define IDEB 
-#define IDEB2
+#define IDEB2 if(0)
+#define IERR
 
 #include "espressif/esp_common.h"
 #include "esp/uart.h"
@@ -38,21 +39,32 @@
 #include "lwip/netdb.h"
 #include "lwip/dns.h"
 
+// program const
 #define WEB_SERVER "chainxor.org"
 #define WEB_PORT 80
-#define WEB_URL "http://chainxor.org/"
+#define HOST_ADDRESS   "ec2-52-90-85-171.compute-1.amazonaws.com"
+#define HOST_PATH      "/sampledir/"
+#define WEB_SERVER HOST_ADDRESS
 
 #define MQTT_PUB_TOPIC "esp8266/status"
 #define MQTT_SUB_TOPIC "esp8266/control"
-#define GPIO_LED 2
 #define MQTT_PORT 8883
+#define GPIO_BLUE_LED 2
+#define LED_OFF 1
+#define LED_ON  0
+#define TADA_FILE_NAME "tada.wav"
+
+#define PRIO_PLAYER 1
+#define PRIO_MQTT 5
+
 
 /* certs, key, and endpoint */
 extern char *ca_cert, *client_endpoint, *client_cert, *client_key;
 
 static int wifi_alive = 0;
 static int ssl_reset;
-static SSLConnection *ssl_conn;
+static SSLConnection _ssl_conn;
+static SSLConnection *ssl_conn=&_ssl_conn;
 static xQueueHandle publish_queue;
 
 
@@ -70,23 +82,212 @@ uint8_t data[];
 
 // When samples are not sent fast enough underrun condition occurs
 volatile uint32_t underrun_counter = 0;
-volatile uint32_t filebuf_underrun = 0;
 
 #define DMA_BUFFER_SIZE         2048
-#define DMA_QUEUE_SIZE          4
-#define FILE_BUFFER_SIZE 1024
+#define DMA_QUEUE_SIZE          3
 
 // Circular list of descriptors
 static dma_descriptor_t dma_block_list[DMA_QUEUE_SIZE];
 
-// Array of buffers for circular list of descriptors
-static uint8_t dma_buffer[DMA_QUEUE_SIZE][DMA_BUFFER_SIZE];
-
 // Queue of empty DMA blocks
 static xQueueHandle dma_queue;
 
+//helpers
+//
+void print_mem_status(const char* s){
+    uint32_t free_heap = xPortGetFreeHeapSize();
+    uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
+    IDEB printf("%s: free heap %u, free stack %u\n", s, free_heap, free_stack * 4);
+}
+
+bool file_exist(char* filename)
+{
+  int f = open(filename, O_RDONLY);
+  if (f<0) return false;
+  close(f);
+  return true;
+}
+
+//audio wav player
+
+/**
+ * Create a circular list of DMA descriptors
+ */
+static inline bool init_descriptors_list()
+{
+    print_mem_status(__func__);
+    vTaskDelay(5000 / portTICK_RATE_MS);
+
+    for (int i = 0; i < DMA_QUEUE_SIZE; i++) {
+        dma_block_list[i].owner = 1;
+        dma_block_list[i].eof = 1;
+        dma_block_list[i].sub_sof = 0;
+        dma_block_list[i].unused = 0;
+        dma_block_list[i].buf_ptr = pvPortMalloc(DMA_BUFFER_SIZE);
+        if (dma_block_list[i].buf_ptr == NULL) {
+            print_mem_status(__func__);
+            for(int k=0;k<i;k++) vPortFree (dma_block_list[i].buf_ptr);
+            return false; 
+        } else {
+            printf("alloc ok: %d\n",i);
+            print_mem_status(__func__);
+        }
+        memset(dma_block_list[i].buf_ptr, 0, DMA_BUFFER_SIZE);
+        dma_block_list[i].datalen = DMA_BUFFER_SIZE;
+        dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
+        if (i == (DMA_QUEUE_SIZE - 1)) {
+            dma_block_list[i].next_link_ptr = &dma_block_list[0];
+        } else {
+            dma_block_list[i].next_link_ptr = &dma_block_list[i + 1];
+        }
+    }
+
+    // The queue depth is one smaller than the amount of buffers we have,
+    // because there's always a buffer that is being used by the DMA subsystem
+    // *right now* and we don't want to be able to write to that simultaneously
+    dma_queue = xQueueCreate(DMA_QUEUE_SIZE - 1, sizeof(uint8_t*));
+    return true;
+}
+void clear_descriptors_list()
+{
+    for (int i = 0; i < DMA_QUEUE_SIZE; i++)
+        vPortFree(dma_block_list[i].buf_ptr);
+}
+
+
+// DMA interrupt handler. It is called each time a DMA block is finished processing.
+static void dma_isr_handler(void)
+{
+    portBASE_TYPE task_awoken = pdFALSE;
+
+    if (i2s_dma_is_eof_interrupt()) {
+        dma_descriptor_t *descr = i2s_dma_get_eof_descriptor();
+
+        if (xQueueIsQueueFullFromISR(dma_queue)) {
+            // List of empty blocks is full. Sender don't send data fast enough.
+            int dummy;
+            underrun_counter++;
+            // Discard top of the queue
+            xQueueReceiveFromISR(dma_queue, &dummy, &task_awoken);
+        }
+        // Push the processed buffer to the queue so sender can refill it.
+        xQueueSendFromISR(dma_queue, (void*)(&descr->buf_ptr), &task_awoken);
+    }
+    i2s_dma_clear_interrupt();
+
+    portEND_SWITCHING_ISR(task_awoken);
+}
+
+
+
+static bool play_data(int fd, int chan)
+{
+    uint8_t *curr_dma_buf;
+
+    // Get a free block from the DMA queue. This call will suspend the task
+    // until a free block is available in the queue.
+    if (xQueueReceive(dma_queue, &curr_dma_buf, portMAX_DELAY) == pdFALSE) {
+        // Or timeout occurs
+        IERR printf("Couldn't get free blocks to push data\n");
+        return false;
+    }
+    // convert 1 channel to 2 channels on the fly
+    // by inserting a null word every other word
+
+    if (chan == 1)
+    {
+        int read_bytes = read(fd, curr_dma_buf, DMA_BUFFER_SIZE/2);
+        if (read_bytes<=0) return false;
+  
+        for (int i=DMA_BUFFER_SIZE/2-2; i>0; i-=2) {
+          curr_dma_buf[i*2]  =curr_dma_buf[i];
+          curr_dma_buf[i*2+1]=curr_dma_buf[i+1];
+          curr_dma_buf[i*2+2]=0;
+          curr_dma_buf[i*2+3]=0;
+        }
+    } else {
+        int read_bytes = read(fd, curr_dma_buf, DMA_BUFFER_SIZE);
+        if (read_bytes<=0) return false;
+    }
+
+    return true;
+}
+
+
+int playback_wav(char *filename) {
+
+    int rc=0;
+    int fdr = open(filename, O_RDONLY);
+    IDEB printf("playback wav file %s: fdr=%d\n",filename, fdr);
+    if (fdr<0) return fdr;
+
+    dumb_wav_header_t wav_header;
+    int read_bytes = read(fdr, &wav_header, sizeof(dumb_wav_header_t));
+    if (read_bytes<=0) return read_bytes;
+
+    IDEB{
+    printf("Number of channels: %d\n", wav_header.num_channels);
+    printf("Bits per sample: %d\n", wav_header.bits_per_sample);
+    printf("Sample rate: %d\n", wav_header.sample_rate);
+    printf("Data size: %d\n", wav_header.data_size);}
+
+    if (wav_header.bits_per_sample != 16) {
+        IERR printf("Only 16 bit per sample is supported\n");
+        return -1;
+    }
+
+    if  ( (wav_header.num_channels != 1) && (wav_header.num_channels != 2) )  {
+        IERR printf("Only 1 and 2 channels are supported\n");
+        return -2;
+    }
+
+    // init dma and i2s port
+    i2s_clock_div_t clock_div = i2s_get_clock_div(wav_header.sample_rate * 2 * 16);
+    IDEB printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
+    i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};
+    i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
+    underrun_counter = 0;
+    int chan = wav_header.num_channels;
+    // done with init and finding atual data. start playback
+    if (!init_descriptors_list() ) { 
+        IERR printf("%s: error init descriptors\n",__func__);
+        close(fdr);
+        return -3;
+    } 
+    i2s_dma_start(dma_block_list);
+    while (play_data(fdr,chan)) {};
+
+    i2s_dma_stop();
+    clear_descriptors_list();
+    vQueueDelete(dma_queue);
+    close(fdr);
+
+    IDEB printf("underrun counter: dma: %d\n", underrun_counter);
+    return rc;
+}
+
+int download_file( char* host, char* path, char* file) {
+    IDEB printf ("%s: Download file %s\n",__func__,file);
+    return -1;
+}
 
 //tasks code
+void tskplaywav(void *pvParameters) {
+
+    char* filename = (char*)pvParameters;
+    int rc=0;
+
+    printf("%s: play %s\n",__func__,filename);
+    if (!file_exist(filename))
+    {
+        rc = download_file (HOST_ADDRESS, HOST_PATH, filename);
+        IDEB printf("Download file rc=%d\n",rc);
+    }
+    if (rc>=0)
+        playback_wav(filename);
+    vTaskDelete(NULL);
+}
+
 static void beat_task(void *pvParameters) {
     char msg[16];
     int count = 0;
@@ -97,11 +298,11 @@ static void beat_task(void *pvParameters) {
             continue;
         }
 
-        printf("Schedule to publish\r\n");
+        IDEB printf("%s: Schedule to publish\r\n",__func__);
 
         snprintf(msg, sizeof(msg), "%d", count);
         if (xQueueSend(publish_queue, (void *) msg, 0) == pdFALSE) {
-            printf("Publish queue overflow\r\n");
+            IERR printf("Publish queue overflow\r\n");
         }
 
         vTaskDelay(10000 / portTICK_RATE_MS);
@@ -123,10 +324,14 @@ static void topic_received(MessageData *md) {
 
     if (!strncmp(message->payload, "on", 2)) {
         printf("Turning on LED\r\n");
-        gpio_write(GPIO_LED, 0);
+        gpio_write(GPIO_BLUE_LED, LED_ON);
     } else if (!strncmp(message->payload, "off", 3)) {
         printf("Turning off LED\r\n");
-        gpio_write(GPIO_LED, 1);
+        gpio_write(GPIO_BLUE_LED, LED_OFF);
+    } else if (!strncmp(message->payload+4, ".wav", 4)) {
+        ((char*)message->payload)[8]=0;
+        printf("Play %s\n",(char*)message->payload);
+        xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 256, message->payload, PRIO_PLAYER, NULL);
     }
 }
 
@@ -193,7 +398,7 @@ static void mqtt_task(void *pvParameters) {
     strcpy(mqtt_client_id, "ESP-");
     strcat(mqtt_client_id, get_my_id());
 
-    ssl_conn = (SSLConnection *) malloc(sizeof(SSLConnection));
+//    ssl_conn = (SSLConnection *) malloc(sizeof(SSLConnection));
     while (1) {
         if (!wifi_alive) {
             vTaskDelay(1000 / portTICK_RATE_MS);
@@ -211,8 +416,8 @@ static void mqtt_task(void *pvParameters) {
         network.mqttread = mqtt_ssl_read;
         network.mqttwrite = mqtt_ssl_write;
 
-        printf("%s: connecting to MQTT server %s ... ", __func__,
-                client_endpoint);
+        print_mem_status(__func__);
+        printf("%s: Connecting to MQTT server %s\n", __func__, client_endpoint);
         ret = ssl_connect(ssl_conn, client_endpoint, MQTT_PORT);
 
         if (ret) {
@@ -250,7 +455,7 @@ static void mqtt_task(void *pvParameters) {
                 uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
                 snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %u",
                         task_tick, free_heap, free_stack * 4);
-                printf("Publishing: %s\r\n", msg);
+                printf("%s: Publishing: %s\r\n",__func__, msg);
 
                 MQTTMessage message;
                 message.payload = msg;
@@ -277,8 +482,7 @@ static void mqtt_task(void *pvParameters) {
 static void wifi_task(void *pvParameters) {
     uint8_t status = 0;
     uint8_t retries = 30;
-    struct sdk_station_config config = { .ssid = WIFI_SSID, .password =
-            WIFI_PASS, };
+    struct sdk_station_config config = { .ssid = WIFI_SSID, .password = WIFI_PASS, };
 
     printf("%s: Connecting to WiFi\n\r", __func__);
     sdk_wifi_set_opmode (STATION_MODE);
@@ -310,7 +514,8 @@ static void wifi_task(void *pvParameters) {
                 printf("WiFi: Connected\n\r");
                 wifi_alive = 1;
             }
-            vTaskDelay(500 / portTICK_RATE_MS);
+            vTaskDelay(5000 / portTICK_RATE_MS);
+            print_mem_status(__func__);
         }
 
         wifi_alive = 0;
@@ -370,7 +575,7 @@ void http_get_task(void *pvParameters)
         freeaddrinfo(res);
 
         const char *req =
-            "GET "WEB_URL"\r\n"
+            "GET http://"WEB_SERVER"\r\n"
             "User-Agent: esp-open-rtos/0.1 esp8266\r\n"
             "\r\n";
         if (lwip_write(s, req, strlen(req)) < 0) {
@@ -388,7 +593,7 @@ void http_get_task(void *pvParameters)
             bzero(recv_buf, 128);
             r = lwip_read(s, recv_buf, 127);
             if(r > 0) {
-              //  printf("%s", recv_buf);
+                IDEB2 printf("%s", recv_buf);
             }
         } while(r > 0);
 
@@ -399,139 +604,40 @@ void http_get_task(void *pvParameters)
             successes++;
         lwip_close(s);
         printf("successes = %d failures = %d\r\n", successes, failures);
-        for(int countdown = 10; countdown >= 0; countdown--) {
-            //printf("%d... ", countdown);
-            vTaskDelay(1000 / portTICK_RATE_MS);
-        }
-        printf("\r\nStarting again!\r\n");
+        vTaskDelay(10000 / portTICK_RATE_MS);
+        print_mem_status(__func__);
     }
 }
 
-
-
-
-
-/**
- * Create a circular list of DMA descriptors
- */
-static inline void init_descriptors_list()
-{
-    memset(dma_buffer, 0, DMA_QUEUE_SIZE * DMA_BUFFER_SIZE);
-
-    for (int i = 0; i < DMA_QUEUE_SIZE; i++) {
-        dma_block_list[i].owner = 1;
-        dma_block_list[i].eof = 1;
-        dma_block_list[i].sub_sof = 0;
-        dma_block_list[i].unused = 0;
-        dma_block_list[i].buf_ptr = dma_buffer[i];
-        dma_block_list[i].datalen = DMA_BUFFER_SIZE;
-        dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
-        if (i == (DMA_QUEUE_SIZE - 1)) {
-            dma_block_list[i].next_link_ptr = &dma_block_list[0];
-        } else {
-            dma_block_list[i].next_link_ptr = &dma_block_list[i + 1];
-        }
-    }
-
-    // The queue depth is one smaller than the amount of buffers we have,
-    // because there's always a buffer that is being used by the DMA subsystem
-    // *right now* and we don't want to be able to write to that simultaneously
-    dma_queue = xQueueCreate(DMA_QUEUE_SIZE - 1, sizeof(uint8_t*));
-}
-
-// DMA interrupt handler. It is called each time a DMA block is finished processing.
-static void dma_isr_handler(void)
-{
-    portBASE_TYPE task_awoken = pdFALSE;
-
-    if (i2s_dma_is_eof_interrupt()) {
-        dma_descriptor_t *descr = i2s_dma_get_eof_descriptor();
-
-        if (xQueueIsQueueFullFromISR(dma_queue)) {
-            // List of empty blocks is full. Sender don't send data fast enough.
-            int dummy;
-            underrun_counter++;
-            // Discard top of the queue
-            xQueueReceiveFromISR(dma_queue, &dummy, &task_awoken);
-        }
-        // Push the processed buffer to the queue so sender can refill it.
-        xQueueSendFromISR(dma_queue, (void*)(&descr->buf_ptr), &task_awoken);
-    }
-    i2s_dma_clear_interrupt();
-
-    portEND_SWITCHING_ISR(task_awoken);
-}
-
-
-static bool play_data(int fd)
-{
-    uint8_t *curr_dma_buf;
-
-    // Get a free block from the DMA queue. This call will suspend the task
-    // until a free block is available in the queue.
-    if (xQueueReceive(dma_queue, &curr_dma_buf, portMAX_DELAY) == pdFALSE) {
-        // Or timeout occurs
-        printf("Couldn't get free blocks to push data\n");
-        return false;
-    }
-    // convert 1 channel to 2 channels on the fly
-    // by inserting a null word every other word
-    int read_bytes = read(fd, file_buf, DMA_BUFFER_SIZE/2);
-    if (read_bytes<=0) return false;
-
-    for (int i=0;i<DMA_BUFFER_SIZE/2;i+=2) {
-      curr_dma_buf[i*2]  =file_buf[+i];
-      curr_dma_buf[i*2+1]=file_buf[i+1];
-      curr_dma_buf[i*2+2]=0;
-      curr_dma_buf[i*2+3]=0;
-    }
-
-    return true;
-}
-
-void tskplay(void *pvParameters)
-{
-    printf("I am the king task, let me do my job\n");
-    while (!eof) {
-        i2s_dma_start(dma_block_list);
-        while (play_data(0)) {};
-        i2s_dma_stop();
-        if (!eof) {
-          filebuf_underrun++;
-          IDEB printf("missing data ################################################################################# :-(\n");
-          while (abs(circ_write-circ_read) < 1024) { vTaskDelay(1/portTICK_RATE_MS); }
-        }
-    }
-    printf("eof... killing task");
-    player_running=false;
+void tskdelayed(void *pvParameters) {
+    vTaskDelay(35000 / portTICK_RATE_MS);
+    printf("Starting delayed tasks\n");
+    print_mem_status(__func__);
+    xTaskCreate(&http_get_task, (signed char *)"get_task", 256, NULL, 2, NULL);
+    xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 256, TADA_FILE_NAME, PRIO_PLAYER, NULL);
     vTaskDelete(NULL);
 }
-
 
 void user_init(void) {
     uart_set_baud(0, 115200);
     printf("SDK version: %s\n", sdk_system_get_sdk_version() );
-    uint32_t free_heap = xPortGetFreeHeapSize();
-    uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
-    printf("free heap %u, free stack %u\n", free_heap, free_stack * 4);
+    print_mem_status(__func__);
 
+// data init
     esp_spiffs_init();
     if (esp_spiffs_mount() != SPIFFS_OK) {
         printf("Error mount SPIFFS\n");
     }
-    uint8_t file_buf[100];
-    int fdr = open("file", O_RDONLY);
-    int read_bytes = read(fdr, file_buf, 15);
-    file_buf[read_bytes]=0;
-    printf("file content = %s\n",file_buf);
-    close(fdr);
-
-    gpio_enable(GPIO_LED, GPIO_OUTPUT);
-    gpio_write(GPIO_LED, 1);
-
     publish_queue = xQueueCreate(3, 16);
-    xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 256, NULL, 2, NULL);
+
+// hw init
+    gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
+    gpio_write (GPIO_BLUE_LED, LED_OFF);
+
+// init tasks
+    xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 200, NULL, 2, NULL);
     xTaskCreate(&beat_task, (int8_t *) "beat_task", 256, NULL, 2, NULL);
-    xTaskCreate(&mqtt_task, (int8_t *) "mqtt_task", 2048, NULL, 2, NULL);
-    xTaskCreate(&http_get_task, (signed char *)"get_task", 256, NULL, 2, NULL);
+    xTaskCreate(&mqtt_task, (int8_t *) "mqtt_task", 1536, NULL, 2, NULL);
+    xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, 2, NULL);
 }
+
