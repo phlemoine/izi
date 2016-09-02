@@ -146,12 +146,10 @@ bool file_exist(char* filename)
 
 //download file
 //
-void http_get_task(void *pvParameters)
-{
-    int successes = 0, failures = 0;
-    portTickType task_tick,prev_tick;
-
-    printf("%s: task starting... reading file %s%s%s\n",__func__,HOST_ADDRESS,HOST_PATH,FILE_NAME);
+int download_file( char* host, char* path, char* file) {
+    IDEB printf ("%s: Download file %s\n",__func__,file);
+int failures=0;
+    int s;
 
     while(1) {
         const struct addrinfo hints = {
@@ -160,8 +158,8 @@ void http_get_task(void *pvParameters)
         };
         struct addrinfo *res;
 
-        printf("%s: Running DNS lookup for %s...\n", __func__, HOST_ADDRESS);
-        int err = getaddrinfo(HOST_ADDRESS, WEB_PORT, &hints, &res);
+        printf("%s: Running DNS lookup for %s...\n", __func__, host);
+        int err = getaddrinfo(host, WEB_PORT, &hints, &res);
 
         if(err != 0 || res == NULL) {
             printf("DNS lookup failed err=%d res=%p\n", err, res);
@@ -175,7 +173,7 @@ void http_get_task(void *pvParameters)
         struct in_addr *addr = &((struct sockaddr_in *)res->ai_addr)->sin_addr;
         printf("%s: DNS lookup succeeded. IP=%s\n", __func__, inet_ntoa(*addr));
 
-        int s = socket(res->ai_family, res->ai_socktype, 0);
+        s = socket(res->ai_family, res->ai_socktype, 0);
         if(s < 0) {
             printf("... Failed to allocate socket.\n");
             freeaddrinfo(res);
@@ -185,7 +183,6 @@ void http_get_task(void *pvParameters)
         }
 
         printf("... allocated socket\n");
-
         if(connect(s, res->ai_addr, res->ai_addrlen) != 0) {
             lwip_close(s);
             freeaddrinfo(res);
@@ -198,10 +195,11 @@ void http_get_task(void *pvParameters)
         printf("... socket connected\n");
         freeaddrinfo(res);
 
-        const char *req =
-            "GET "HOST_PATH""FILE_NAME" HTTP/1.1\r\n"
-            "Host: "HOST_ADDRESS":"WEB_PORT"\r\n"
-            "\r\n";
+        char req[200];
+        snprintf(req,200,
+            "GET %s%s HTTP/1.1\r\n"
+            "Host: %s:%s\r\n\r\n",
+            path,file,host,WEB_PORT);
         if (lwip_write(s, req, strlen(req)) < 0) {
             printf("... socket send failed\n");
             lwip_close(s);
@@ -211,31 +209,73 @@ void http_get_task(void *pvParameters)
         }
         IDEB  printf("... socket send success\n");
         IDEB2 printf("%s\n",req);
+        break;
+    }
 
-        static char recv_buf[128];
-        int r,rr=0;
-        task_tick = xTaskGetTickCount();
         print_mem_status(__func__);
+
+        int fdw = -1;
+        printf("fdw=%d\n",fdw);
+#define SOCKET_RECV_BUF_SIZE 128
+        static char recv_buf[SOCKET_RECV_BUF_SIZE];
+        int wav_header_found=0,i;
+        int r,w=0,rr=0;
         do {
-            bzero(recv_buf, 128);
-            r = lwip_read(s, recv_buf, 127);
+            r = lwip_read(s, recv_buf, SOCKET_RECV_BUF_SIZE-1);
             rr+=r;
             if(r > 0) {
-                IDEB2 printf("%s", recv_buf);
+                IDEB2 {recv_buf[r]=0; printf("%s", recv_buf);}
                 IDEB2 printf("...... total received %d\n",rr);
+
+                i=0;
+                while ( (!wav_header_found) && (i<r) ) {
+                    IDEB2 printf ("pos %d:%c\n",i,recv_buf[i]);
+                    if ( recv_buf[i]  =='R' 
+                       &&recv_buf[i+1]=='I'
+                       &&recv_buf[i+2]=='F'
+                       &&recv_buf[i+3]=='F' )
+                    {
+                        IDEB printf("'RIFF' found at pos #%d\n",i);
+                        wav_header_found=1; 
+                        fdw = open(file, O_WRONLY|O_CREAT, 0);
+                    }
+                    else
+                       i++;
+                }
+                if (wav_header_found) {
+                    w = write(fdw, recv_buf+i, r-i);
+                    IDEB printf("read=%d, written:%d\n",r,w);
+                    if (w <= -1) 
+                        break;
+                }
             }
         } while(r > 0);
 
+        close(fdw);
+        lwip_close(s);
+
+        if ( (r>=0) && (w>0) )
+          return rr;
+        else
+          return -1;
+}
+
+void http_get_task(void *pvParameters)
+{
+    int successes = 0, failures = 0;
+    portTickType task_tick,prev_tick;
+    task_tick = xTaskGetTickCount();
+    printf("%s: task starting... reading file %s%s%s\n",__func__,HOST_ADDRESS,HOST_PATH,FILE_NAME);
+
+    while(1) {
+        int rc = download_file(HOST_ADDRESS,HOST_PATH,FILE_NAME);
         prev_tick = task_tick;
         task_tick = xTaskGetTickCount();
-        printf("... done reading socket: received %d bytes in %u\n", rr, task_tick-prev_tick);
-
-//        printf("... done reading from socket. Last read return=%d errno=%d\n", r, errno);
-        if(r != 0)
+        printf("... done reading file: received %d bytes in %u\n", rc, task_tick-prev_tick);
+        if (rc<=0)
             failures++;
         else
             successes++;
-        lwip_close(s);
         printf("success = %d fail = %d\n", successes, failures);
         vTaskDelay(10000 / portTICK_RATE_MS);
     }
@@ -419,10 +459,6 @@ int playback_wav(char *filename) {
     return rc;
 }
 
-int download_file( char* host, char* path, char* file) {
-    IDEB printf ("%s: Download file %s\n",__func__,file);
-    return -1;
-}
 
 //tasks code
 void tskplaywav(void *pvParameters) {
@@ -430,6 +466,7 @@ void tskplaywav(void *pvParameters) {
     char* filename = (char*)pvParameters;
     int rc=0;
 
+    print_mem_status(__func__);
     printf("%s: play %s\n",__func__,filename);
     if (!file_exist(filename))
     {
@@ -476,20 +513,29 @@ static void topic_received(MessageData *md) {
         printf("%c", ((char *) (message->payload))[i]);
     printf("\n");
 
-    if (!strncmp(message->payload, "on", 2)) {
-        printf("Turning on LED\n");
-        gpio_enable(GPIO_LED, GPIO_OUTPUT);
-        gpio_write(GPIO_LED, LED_ON);
-    } else if (!strncmp(message->payload, "off", 3)) {
-        printf("Turning off LED\n");
-        gpio_enable(GPIO_LED, GPIO_OUTPUT);
-        gpio_write(GPIO_LED, LED_OFF);
-        //gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
-        //gpio_write(GPIO_BLUE_LED, LED_OFF);
+    if (!strncmp(message->payload, "red on", 6)) {
+        printf("Turning on red LED\n");
+        gpio_enable(GPIO_RED_LED, GPIO_OUTPUT);
+        gpio_write(GPIO_RED_LED, LED_ON);
+    } else if (!strncmp(message->payload, "red off", 7)) {
+        printf("Turning off red LED\n");
+        gpio_enable(GPIO_RED_LED, GPIO_OUTPUT);
+        gpio_write(GPIO_RED_LED, LED_OFF);
+    } else if (!strncmp(message->payload, "blue on", 7)) {
+        printf("Turning on blue LED\n");
+        gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
+        gpio_write(GPIO_BLUE_LED, LED_ON);
+    } else if (!strncmp(message->payload, "blue off", 8)) {
+        printf("Turning off blue LED\n");
+        gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
+        gpio_write(GPIO_BLUE_LED, LED_OFF);
     } else if (!strncmp(message->payload+4, ".wav", 4)) {
         ((char*)message->payload)[8]=0;
         printf("Play %s\n",(char*)message->payload);
-        xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 256, message->payload, PRIO_PLAYER, NULL);
+        xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 350, message->payload, PRIO_PLAYER, NULL);
+    } else if (!strncmp(message->payload, "test:file", 9)) {
+        if (xTaskCreate(&http_get_task, (signed char *)"get_task", 512, NULL, PRIO_GETHTTP, NULL)
+            !=pdPASS) printf("Error in creating task");
     }
 }
 
@@ -717,8 +763,6 @@ void tskdelayed(void *pvParameters) {
 // group 3
     vTaskDelay(35000 / portTICK_RATE_MS);
     print_mem_status(__func__);
-    rc=xTaskCreate(&http_get_task, (signed char *)"get_task", 512, NULL, PRIO_GETHTTP, NULL);
-    if (rc!=pdPASS) printf("Error in creating task");
 // all done 
 // TODO: wait here for mqtt loop to exit ... this will mean it needs a reinit... loop on mqtt init
     vTaskDelete(NULL);
