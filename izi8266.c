@@ -114,10 +114,11 @@ uint8_t data[];
 volatile uint32_t underrun_counter = 0;
 
 #define DMA_BUFFER_SIZE         2048
-#define DMA_QUEUE_SIZE          4
+#define MAX_DMA_QUEUE_SIZE          8
+#define MIN_DMA_QUEUE_SIZE          4
 
 // Circular list of descriptors
-static dma_descriptor_t dma_block_list[DMA_QUEUE_SIZE];
+static dma_descriptor_t dma_block_list[MAX_DMA_QUEUE_SIZE];
 
 // Queue of empty DMA blocks
 static xQueueHandle dma_queue;
@@ -125,6 +126,7 @@ static xQueueHandle dma_queue;
 #if !REUSE_DMA_BUF
 uint8_t file_buf[DMA_BUFFER_SIZE/2];
 #endif
+
 //helpers
 //
 void print_mem_status(const char* s){
@@ -146,21 +148,35 @@ bool file_exist(char* filename)
 /**
  * Create a circular list of DMA descriptors
  */
+void clear_descriptors_list()
+{
+    for (int i = 0; i < MAX_DMA_QUEUE_SIZE; i++)
+    {
+        if (dma_block_list[i].buf_ptr) vPortFree(dma_block_list[i].buf_ptr);
+        dma_block_list[i].buf_ptr=NULL;
+    }
+}
+
 static inline bool init_descriptors_list()
 {
     print_mem_status(__func__);
 
-    for (int i = 0; i < DMA_QUEUE_SIZE; i++) {
+    int max=MAX_DMA_QUEUE_SIZE;
+    for (int i = 0; i < max; i++) {
         dma_block_list[i].owner = 1;
         dma_block_list[i].eof = 1;
         dma_block_list[i].sub_sof = 0;
         dma_block_list[i].unused = 0;
         dma_block_list[i].buf_ptr = pvPortMalloc(DMA_BUFFER_SIZE);
         if (dma_block_list[i].buf_ptr == NULL) {
-            for(int k=0;k<i;k++) vPortFree (dma_block_list[k].buf_ptr);
-            printf("alloc failed: %d - ",i);
-            print_mem_status("");
-            return false; 
+            printf("alloc failed: %d\n",i);
+            if (i<MIN_DMA_QUEUE_SIZE) {
+              clear_descriptors_list();
+              return false; 
+            } else {
+              max=i;
+              break;
+            }
         } else {
             printf("alloc ok: %d - ",i);
             print_mem_status("");
@@ -168,25 +184,16 @@ static inline bool init_descriptors_list()
         memset(dma_block_list[i].buf_ptr, 0, DMA_BUFFER_SIZE);
         dma_block_list[i].datalen = DMA_BUFFER_SIZE;
         dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
-        if (i == (DMA_QUEUE_SIZE - 1)) {
-            dma_block_list[i].next_link_ptr = &dma_block_list[0];
-        } else {
-            dma_block_list[i].next_link_ptr = &dma_block_list[i + 1];
-        }
+        dma_block_list[i].next_link_ptr = &dma_block_list[i+1];
     }
+    dma_block_list[max-1].next_link_ptr = &dma_block_list[0];
 
     // The queue depth is one smaller than the amount of buffers we have,
     // because there's always a buffer that is being used by the DMA subsystem
     // *right now* and we don't want to be able to write to that simultaneously
-    dma_queue = xQueueCreate(DMA_QUEUE_SIZE - 1, sizeof(uint8_t*));
+    dma_queue = xQueueCreate(max- 1, sizeof(uint8_t*));
     return true;
 }
-void clear_descriptors_list()
-{
-    for (int i = 0; i < DMA_QUEUE_SIZE; i++)
-        vPortFree(dma_block_list[i].buf_ptr);
-}
-
 
 // DMA interrupt handler. It is called each time a DMA block is finished processing.
 static void dma_isr_handler(void)
