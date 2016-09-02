@@ -87,18 +87,19 @@
 extern char *ca_cert, *client_endpoint, *client_cert, *client_key;
 
 static int wifi_alive = 0;
+// mqtt stack
 static int ssl_reset;
 static SSLConnection _ssl_conn;
 static SSLConnection *ssl_conn=&_ssl_conn;
 static xQueueHandle publish_queue;
 MQTTClient client;
-    struct Network network;
-    uint8_t mqtt_buf[100];
-    uint8_t mqtt_readbuf[100];
-    MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
+struct Network network;
+uint8_t mqtt_buf[100];
+uint8_t mqtt_readbuf[100];
+MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
 
-
-// Very simple WAV header, ignores most fields
+//audio variabls
+//simple WAV header, ignores most fields
 typedef struct __attribute__((packed)) {
 uint8_t ignore_0[22];
 uint16_t num_channels;
@@ -115,7 +116,7 @@ volatile uint32_t underrun_counter = 0;
 
 #define DMA_BUFFER_SIZE         2048
 #define MAX_DMA_QUEUE_SIZE          8
-#define MIN_DMA_QUEUE_SIZE          4
+#define MIN_DMA_QUEUE_SIZE          3
 
 // Circular list of descriptors
 static dma_descriptor_t dma_block_list[MAX_DMA_QUEUE_SIZE];
@@ -141,6 +142,103 @@ bool file_exist(char* filename)
   if (f<0) return false;
   close(f);
   return true;
+}
+
+//download file
+//
+void http_get_task(void *pvParameters)
+{
+    int successes = 0, failures = 0;
+    portTickType task_tick,prev_tick;
+
+    printf("%s: task starting... reading file %s%s%s\n",__func__,HOST_ADDRESS,HOST_PATH,FILE_NAME);
+
+    while(1) {
+        const struct addrinfo hints = {
+            .ai_family = PF_INET,
+            .ai_socktype = SOCK_STREAM,
+        };
+        struct addrinfo *res;
+
+        printf("%s: Running DNS lookup for %s...\n", __func__, HOST_ADDRESS);
+        int err = getaddrinfo(HOST_ADDRESS, WEB_PORT, &hints, &res);
+
+        if(err != 0 || res == NULL) {
+            printf("DNS lookup failed err=%d res=%p\n", err, res);
+            if(res)
+                freeaddrinfo(res);
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+        /* Note: inet_ntoa is non-reentrant, look at ipaddr_ntoa_r for "real" code */
+        struct in_addr *addr = &((struct sockaddr_in *)res->ai_addr)->sin_addr;
+        printf("%s: DNS lookup succeeded. IP=%s\n", __func__, inet_ntoa(*addr));
+
+        int s = socket(res->ai_family, res->ai_socktype, 0);
+        if(s < 0) {
+            printf("... Failed to allocate socket.\n");
+            freeaddrinfo(res);
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+
+        printf("... allocated socket\n");
+
+        if(connect(s, res->ai_addr, res->ai_addrlen) != 0) {
+            lwip_close(s);
+            freeaddrinfo(res);
+            printf("... socket connect failed.\n");
+            vTaskDelay(4000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+
+        printf("... socket connected\n");
+        freeaddrinfo(res);
+
+        const char *req =
+            "GET "HOST_PATH""FILE_NAME" HTTP/1.1\r\n"
+            "Host: "HOST_ADDRESS":"WEB_PORT"\r\n"
+            "\r\n";
+        if (lwip_write(s, req, strlen(req)) < 0) {
+            printf("... socket send failed\n");
+            lwip_close(s);
+            vTaskDelay(4000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+        IDEB  printf("... socket send success\n");
+        IDEB2 printf("%s\n",req);
+
+        static char recv_buf[128];
+        int r,rr=0;
+        task_tick = xTaskGetTickCount();
+        print_mem_status(__func__);
+        do {
+            bzero(recv_buf, 128);
+            r = lwip_read(s, recv_buf, 127);
+            rr+=r;
+            if(r > 0) {
+                IDEB2 printf("%s", recv_buf);
+                IDEB2 printf("...... total received %d\n",rr);
+            }
+        } while(r > 0);
+
+        prev_tick = task_tick;
+        task_tick = xTaskGetTickCount();
+        printf("... done reading socket: received %d bytes in %u\n", rr, task_tick-prev_tick);
+
+//        printf("... done reading from socket. Last read return=%d errno=%d\n", r, errno);
+        if(r != 0)
+            failures++;
+        else
+            successes++;
+        lwip_close(s);
+        printf("success = %d fail = %d\n", successes, failures);
+        vTaskDelay(10000 / portTICK_RATE_MS);
+    }
 }
 
 //audio wav player
@@ -596,101 +694,6 @@ static void wifi_task(void *pvParameters) {
         wifi_alive = 0;
         printf("WiFi: disconnected\n");
         vTaskDelay(1000 / portTICK_RATE_MS);
-    }
-}
-
-void http_get_task(void *pvParameters)
-{
-    int successes = 0, failures = 0;
-    portTickType task_tick,prev_tick;
-
-    printf("%s: task starting... reading file %s%s%s\n",__func__,HOST_ADDRESS,HOST_PATH,FILE_NAME);
-
-    while(1) {
-        const struct addrinfo hints = {
-            .ai_family = PF_INET,
-            .ai_socktype = SOCK_STREAM,
-        };
-        struct addrinfo *res;
-
-        printf("%s: Running DNS lookup for %s...\n", __func__, HOST_ADDRESS);
-        int err = getaddrinfo(HOST_ADDRESS, WEB_PORT, &hints, &res);
-
-        if(err != 0 || res == NULL) {
-            printf("DNS lookup failed err=%d res=%p\n", err, res);
-            if(res)
-                freeaddrinfo(res);
-            vTaskDelay(1000 / portTICK_RATE_MS);
-            failures++;
-            continue;
-        }
-        /* Note: inet_ntoa is non-reentrant, look at ipaddr_ntoa_r for "real" code */
-        struct in_addr *addr = &((struct sockaddr_in *)res->ai_addr)->sin_addr;
-        printf("%s: DNS lookup succeeded. IP=%s\n", __func__, inet_ntoa(*addr));
-
-        int s = socket(res->ai_family, res->ai_socktype, 0);
-        if(s < 0) {
-            printf("... Failed to allocate socket.\n");
-            freeaddrinfo(res);
-            vTaskDelay(1000 / portTICK_RATE_MS);
-            failures++;
-            continue;
-        }
-
-        printf("... allocated socket\n");
-
-        if(connect(s, res->ai_addr, res->ai_addrlen) != 0) {
-            lwip_close(s);
-            freeaddrinfo(res);
-            printf("... socket connect failed.\n");
-            vTaskDelay(4000 / portTICK_RATE_MS);
-            failures++;
-            continue;
-        }
-
-        printf("... socket connected\n");
-        freeaddrinfo(res);
-
-        const char *req =
-            "GET "HOST_PATH""FILE_NAME" HTTP/1.1\r\n"
-            "Host: "HOST_ADDRESS":"WEB_PORT"\r\n"
-            "\r\n";
-        if (lwip_write(s, req, strlen(req)) < 0) {
-            printf("... socket send failed\n");
-            lwip_close(s);
-            vTaskDelay(4000 / portTICK_RATE_MS);
-            failures++;
-            continue;
-        }
-        IDEB  printf("... socket send success\n");
-        IDEB2 printf("%s\n",req);
-
-        static char recv_buf[128];
-        int r,rr=0;
-        task_tick = xTaskGetTickCount();
-        print_mem_status(__func__);
-        do {
-            bzero(recv_buf, 128);
-            r = lwip_read(s, recv_buf, 127);
-            rr+=r;
-            if(r > 0) {
-                IDEB2 printf("%s", recv_buf);
-                IDEB2 printf("...... total received %d\n",rr);
-            }
-        } while(r > 0);
-
-        prev_tick = task_tick;
-        task_tick = xTaskGetTickCount();
-        printf("... done reading socket: received %d bytes in %u\n", rr, task_tick-prev_tick);
-
-//        printf("... done reading from socket. Last read return=%d errno=%d\n", r, errno);
-        if(r != 0)
-            failures++;
-        else
-            successes++;
-        lwip_close(s);
-        printf("success = %d fail = %d\n", successes, failures);
-        vTaskDelay(10000 / portTICK_RATE_MS);
     }
 }
 
