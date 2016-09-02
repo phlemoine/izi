@@ -5,7 +5,7 @@
 #define IDEB2 if(0)
 #define IERR
 
-//#include "lwip/lwipopts.h"
+#define REUSE_DMA_BUF 1
 
 #include "esp/uart.h"
 
@@ -40,6 +40,16 @@
 #include "lwip/netdb.h"
 #include "lwip/dns.h"
 
+// check TCP_WND value
+#ifndef TCP_WND
+ #error TCP_WND shall be defined to TCP_MSS*2
+#else
+ #if !(TCP_WND == TCP_MSS*2)
+  #error TCP_WND shall be defined to TCP_MSS*2
+ #else
+  //#pragma message "TCP_WND properly defined"
+ #endif
+#endif
 
 
 // program const
@@ -112,6 +122,9 @@ static dma_descriptor_t dma_block_list[DMA_QUEUE_SIZE];
 // Queue of empty DMA blocks
 static xQueueHandle dma_queue;
 
+#if !REUSE_DMA_BUF
+uint8_t file_buf[DMA_BUFFER_SIZE/2];
+#endif
 //helpers
 //
 void print_mem_status(const char* s){
@@ -217,15 +230,25 @@ static bool play_data(int fd, int chan)
 
     if (chan == 1)
     {
+#if REUSE_DMA_BUF
         int read_bytes = read(fd, curr_dma_buf, DMA_BUFFER_SIZE/2);
         if (read_bytes<=0) return false;
-  
-        for (int i=DMA_BUFFER_SIZE/2-2; i>0; i-=2) {
+        for (int i=DMA_BUFFER_SIZE/2-2; i>=0; i-=2) {
           curr_dma_buf[i*2]  =curr_dma_buf[i];
           curr_dma_buf[i*2+1]=curr_dma_buf[i+1];
           curr_dma_buf[i*2+2]=0;
           curr_dma_buf[i*2+3]=0;
         }
+#else
+        int read_bytes = read(fd, file_buf, DMA_BUFFER_SIZE/2);
+        if (read_bytes<=0) return false;
+        for (int i=0;i<DMA_BUFFER_SIZE/2;i+=2) {
+            curr_dma_buf[i*2]  =file_buf[i];
+            curr_dma_buf[i*2+1]=file_buf[i+1];
+            curr_dma_buf[i*2+2]=0;
+            curr_dma_buf[i*2+3]=0;
+        }
+#endif
     } else {
         int read_bytes = read(fd, curr_dma_buf, DMA_BUFFER_SIZE);
         if (read_bytes<=0) return false;
