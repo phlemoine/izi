@@ -1,14 +1,12 @@
 /*
- * Derived from examples/mqtt_client/mqtt_client.c - added TLS1.2 support and some minor modifications.
  */
-#define LWIP_POSIX_SOCKETS_IO_NAMES 0
+#define LWIP_POSIX_SOCKETS_IO_NAMES         0
 #define IDEB 
 #define IDEB2 if(0)
 #define IERR
 
+//#include "lwip/lwipopts.h"
 
-#include "lwip/lwipopts.h"
-//#include "espressif/esp_common.h"
 #include "esp/uart.h"
 
 #include <string.h>
@@ -42,8 +40,10 @@
 #include "lwip/netdb.h"
 #include "lwip/dns.h"
 
+
+
 // program const
-#define WEB_PORT 80
+#define WEB_PORT "80"
 #if 0
 #define HOST_ADDRESS "chainxor.org"
 #define HOST_PATH    "/"
@@ -58,13 +58,15 @@
 #define MQTT_PUB_TOPIC "esp8266/status"
 #define MQTT_SUB_TOPIC "esp8266/control"
 #define MQTT_PORT 8883
+#define GPIO_RED_LED  0
 #define GPIO_BLUE_LED 2
+#define GPIO_LED GPIO_RED_LED
 #define LED_OFF 1
 #define LED_ON  0
 #define TADA_FILE_NAME "tada.wav"
 
-#define PRIO_PLAYER 2
-#define PRIO_MQTT 2
+#define PRIO_PLAYER 1
+#define PRIO_MQTT    2 // cannot be lower priority or it causes timer stop failures
 #define PRIO_GETHTTP 3
 #define PRIO_WIFI  5
 #define PRIO_BEAT  4
@@ -197,8 +199,9 @@ static void dma_isr_handler(void)
 }
 
 
-
 static bool play_data(int fd, int chan)
+//static bool IRAM_ATTR play_data(int fd, int chan)
+//static bool ICACHE_FLASH_ATTR play_data(int fd, int chan)
 {
     uint8_t *curr_dma_buf;
 
@@ -241,7 +244,10 @@ int playback_wav(char *filename) {
 
     dumb_wav_header_t wav_header;
     int read_bytes = read(fdr, &wav_header, sizeof(dumb_wav_header_t));
-    if (read_bytes<=0) return read_bytes;
+    if (read_bytes<=0) {
+        printf("%s: cannot read file ! that happened with build option, read is used in lwip and spiffs\n",__func__);
+        return read_bytes;
+    }
 
     IDEB{
     printf("Number of channels: %d\n", wav_header.num_channels);
@@ -264,18 +270,19 @@ int playback_wav(char *filename) {
     IDEB printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
     i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};
     i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
-    underrun_counter = 0;
-    int chan = wav_header.num_channels;
     // done with init and finding atual data. start playback
     if (!init_descriptors_list() ) { 
         IERR printf("%s: error init_descriptors\n",__func__);
         close(fdr);
         return -3;
     } 
+    underrun_counter = 0;
+//sdk_system_update_cpu_freq(160);
     i2s_dma_start(dma_block_list);
-    while (play_data(fdr,chan)) {};
+    while (play_data(fdr,wav_header.num_channels)) {};
 
     i2s_dma_stop();
+//sdk_system_update_cpu_freq(80);
     clear_descriptors_list();
     vQueueDelete(dma_queue);
     close(fdr);
@@ -317,6 +324,7 @@ static void beat_task(void *pvParameters) {
         }
 
         IDEB printf("%s: Schedule to publish\n",__func__);
+        IDEB print_mem_status(__func__);
 
         snprintf(msg, sizeof(msg), "%d", count);
         if (xQueueSend(publish_queue, (void *) msg, 0) == pdFALSE) {
@@ -342,10 +350,14 @@ static void topic_received(MessageData *md) {
 
     if (!strncmp(message->payload, "on", 2)) {
         printf("Turning on LED\n");
-        gpio_write(GPIO_BLUE_LED, LED_ON);
+        gpio_enable(GPIO_LED, GPIO_OUTPUT);
+        gpio_write(GPIO_LED, LED_ON);
     } else if (!strncmp(message->payload, "off", 3)) {
         printf("Turning off LED\n");
-        gpio_write(GPIO_BLUE_LED, LED_OFF);
+        gpio_enable(GPIO_LED, GPIO_OUTPUT);
+        gpio_write(GPIO_LED, LED_OFF);
+        //gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
+        //gpio_write(GPIO_BLUE_LED, LED_OFF);
     } else if (!strncmp(message->payload+4, ".wav", 4)) {
         ((char*)message->payload)[8]=0;
         printf("Play %s\n",(char*)message->payload);
@@ -404,7 +416,7 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
 }
 
 
-void mqtt_loop_task() {
+void mqtt_task_loop() {
 
     int ret = 0;
 
@@ -504,9 +516,9 @@ static void mqtt_task_init(void *pvParameters) {
         break;
     }
 
-    ret=xTaskCreate(&mqtt_loop_task, (signed char *)"mqtt_loop_task", 300, NULL, PRIO_MQTT, NULL);
+    ret=xTaskCreate(&mqtt_task_loop, (signed char *)"mqtt_task_loop", 400, NULL, PRIO_MQTT, NULL);
     if (ret!=pdPASS) printf ("failed to start mqtt loop");
-    ret=xTaskCreate(&beat_task, (int8_t *) "beat_task", 256, NULL, PRIO_BEAT, NULL);
+    ret=xTaskCreate(&beat_task, (int8_t *) "beat_task", 170, NULL, PRIO_BEAT, NULL);
     if (ret!=pdPASS) printf ("failed to start mqtt beat");
 
     vTaskDelete(NULL);
@@ -566,13 +578,13 @@ void http_get_task(void *pvParameters)
 
     while(1) {
         const struct addrinfo hints = {
-            .ai_family = AF_INET,
+            .ai_family = PF_INET,
             .ai_socktype = SOCK_STREAM,
         };
         struct addrinfo *res;
 
         printf("%s: Running DNS lookup for %s...\n", __func__, HOST_ADDRESS);
-        int err = getaddrinfo(HOST_ADDRESS, "80", &hints, &res);
+        int err = getaddrinfo(HOST_ADDRESS, WEB_PORT, &hints, &res);
 
         if(err != 0 || res == NULL) {
             printf("DNS lookup failed err=%d res=%p\n", err, res);
@@ -610,9 +622,9 @@ void http_get_task(void *pvParameters)
         freeaddrinfo(res);
 
         const char *req =
-            "GET "HOST_PATH""FILE_NAME
-            " HTTP/1.0\r\nHost: "HOST_ADDRESS
-            "\r\n\r\n";
+            "GET "HOST_PATH""FILE_NAME" HTTP/1.1\r\n"
+            "Host: "HOST_ADDRESS":"WEB_PORT"\r\n"
+            "\r\n";
         if (lwip_write(s, req, strlen(req)) < 0) {
             printf("... socket send failed\n");
             lwip_close(s);
@@ -620,19 +632,21 @@ void http_get_task(void *pvParameters)
             failures++;
             continue;
         }
-        printf("... socket send success\n");
+        IDEB  printf("... socket send success\n");
+        IDEB2 printf("%s\n",req);
 
         static char recv_buf[128];
         int r,rr=0;
         task_tick = xTaskGetTickCount();
+        print_mem_status(__func__);
         do {
             bzero(recv_buf, 128);
             r = lwip_read(s, recv_buf, 127);
+            rr+=r;
             if(r > 0) {
                 IDEB2 printf("%s", recv_buf);
-                IDEB2 printf("received %d\n",r);
+                IDEB2 printf("...... total received %d\n",rr);
             }
-            rr+=r;
         } while(r > 0);
 
         prev_tick = task_tick;
@@ -645,20 +659,22 @@ void http_get_task(void *pvParameters)
         else
             successes++;
         lwip_close(s);
-        printf("successes = %d failures = %d\n", successes, failures);
+        printf("success = %d fail = %d\n", successes, failures);
         vTaskDelay(10000 / portTICK_RATE_MS);
-        print_mem_status(__func__);
     }
 }
 
 void tskdelayed(void *pvParameters) {
     int rc;
 // init tasks
+// group 0
+    print_mem_status(__func__);
+    rc=xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 180, NULL, PRIO_WIFI, NULL);
+    if (rc!=pdPASS) printf("Error in creating task");
 // group 1
+    vTaskDelay(2000 / portTICK_RATE_MS);
     print_mem_status(__func__);
     rc=xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 256, TADA_FILE_NAME, PRIO_PLAYER, NULL);
-    if (rc!=pdPASS) printf("Error in creating task");
-    rc=xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 200, NULL, PRIO_WIFI, NULL);
     if (rc!=pdPASS) printf("Error in creating task");
 // group 2
     vTaskDelay(5000 / portTICK_RATE_MS);
@@ -668,7 +684,7 @@ void tskdelayed(void *pvParameters) {
 // group 3
     vTaskDelay(35000 / portTICK_RATE_MS);
     print_mem_status(__func__);
-    rc=xTaskCreate(&http_get_task, (signed char *)"get_task", 256, NULL, PRIO_GETHTTP, NULL);
+    rc=xTaskCreate(&http_get_task, (signed char *)"get_task", 512, NULL, PRIO_GETHTTP, NULL);
     if (rc!=pdPASS) printf("Error in creating task");
 // all done 
 // TODO: wait here for mqtt loop to exit ... this will mean it needs a reinit... loop on mqtt init
@@ -688,8 +704,10 @@ void user_init(void) {
     publish_queue = xQueueCreate(3, 16);
 
 // hw init
-    gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
-    gpio_write (GPIO_BLUE_LED, LED_OFF);
+    gpio_enable(GPIO_RED_LED, GPIO_OUTPUT);
+    gpio_write (GPIO_RED_LED, LED_OFF);
+    //gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
+    //gpio_write (GPIO_BLUE_LED, LED_OFF);
 
 // init tasks
     xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_OTHER, NULL);
