@@ -1,7 +1,58 @@
+/*
+ */
+#define LWIP_POSIX_SOCKETS_IO_NAMES         0
+
 #include <stdbool.h>
 #include "fcntl.h"
 #include "unistd.h"
 
+#include "FreeRTOS.h"
+#include "task.h"
+#include <queue.h>
+#include "spiffs.h"
+#include "esp_spiffs.h"
+
+
+#include "lwip/err.h"
+#include "lwip/sockets.h"
+#include "lwip/sys.h"
+#include "lwip/netdb.h"
+#include "lwip/dns.h"
+
+#include "hizi8266.h"
+#include "hfile.h"
+
+#include "haudio.h" // required for audio callback... tobe removed
+#pragma message "remove include of haudio"
+
+// check TCP_WND value
+#ifndef TCP_WND
+ #error TCP_WND shall be defined to TCP_MSS*2
+#else
+ #if !(TCP_WND == TCP_MSS*2)
+  #error TCP_WND shall be defined to TCP_MSS*2
+ #else
+  //#pragma message "TCP_WND properly defined"
+ #endif
+#endif
+
+
+// program const
+#define WEB_PORT "80"
+#if 0
+#define HOST_ADDRESS "chainxor.org"
+#define HOST_PATH    "/"
+#define TEST_FILE_NAME    "index.html"
+#endif
+#if 1
+#define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
+#define HOST_PATH    "/sampledir/"
+#define TEST_FILE_NAME    "test.txt"
+#endif
+
+
+static xQueueHandle download_queue;
+#define FILE_DOWNLOAD_QUEUE_SIZE  5
 
 bool file_exist(char* filename)
 {
@@ -9,5 +60,163 @@ bool file_exist(char* filename)
   if (f<0) return false;
   close(f);
   return true;
+}
+
+//download file
+//
+bool request_download(char* filename) {
+    printf("%s: request to download file %s\n",__func__,filename);
+    if (xQueueSend(download_queue, (void *) filename, 0) == pdFALSE) {
+        IERR printf("Download queue overflow\n");
+        return false;
+    }
+    return true;
+}
+int download_file( char* host, char* path, char* file) {
+    IDEB printf ("%s: Download file %s\n",__func__,file);
+int failures=0;
+    int s;
+
+    while(1) {
+        const struct addrinfo hints = {
+            .ai_family = PF_INET,
+            .ai_socktype = SOCK_STREAM,
+        };
+        struct addrinfo *res;
+
+        printf("%s: Running DNS lookup for %s...\n", __func__, host);
+        int err = getaddrinfo(host, WEB_PORT, &hints, &res);
+
+        if(err != 0 || res == NULL) {
+            printf("DNS lookup failed err=%d res=%p\n", err, res);
+            if(res)
+                freeaddrinfo(res);
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+        /* Note: inet_ntoa is non-reentrant, look at ipaddr_ntoa_r for "real" code */
+        struct in_addr *addr = &((struct sockaddr_in *)res->ai_addr)->sin_addr;
+        printf("%s: DNS lookup succeeded. IP=%s\n", __func__, inet_ntoa(*addr));
+
+        s = socket(res->ai_family, res->ai_socktype, 0);
+        if(s < 0) {
+            printf("... Failed to allocate socket.\n");
+            freeaddrinfo(res);
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+
+        printf("... allocated socket\n");
+        if(connect(s, res->ai_addr, res->ai_addrlen) != 0) {
+            lwip_close(s);
+            freeaddrinfo(res);
+            printf("... socket connect failed.\n");
+            vTaskDelay(4000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+
+        printf("... socket connected\n");
+        freeaddrinfo(res);
+
+        char req[200];
+        snprintf(req,200,
+            "GET %s%s HTTP/1.1\r\n"
+            "Host: %s:%s\r\n\r\n",
+            path,file,host,WEB_PORT);
+        if (lwip_write(s, req, strlen(req)) < 0) {
+            printf("... socket send failed\n");
+            lwip_close(s);
+            vTaskDelay(4000 / portTICK_RATE_MS);
+            failures++;
+            continue;
+        }
+        IDEB  printf("... socket send success\n");
+        IDEB2 printf("%s\n",req);
+        break;
+    }
+
+        print_mem_status(__func__);
+
+#define SOCKET_RECV_BUF_SIZE 128
+        int testmode=(!strncmp(file,TEST_FILE_NAME,8));
+        int fdw = -1;
+        static char recv_buf[SOCKET_RECV_BUF_SIZE];
+        int wav_header_found=0,i;
+        int r,w=0,rr=0;
+        do {
+            r = lwip_read(s, recv_buf, SOCKET_RECV_BUF_SIZE-1);
+            rr+=r;
+            if(r > 0) {
+                IDEB2 {recv_buf[r]=0; printf("%s", recv_buf);}
+                IDEB2 printf("...... total received %d\n",rr);
+
+                i=0;
+                while ( (!wav_header_found) && (i<r) ) {
+                    IDEB2 printf ("pos %d:%c\n",i,recv_buf[i]);
+                    if ( recv_buf[i]  =='R' 
+                       &&recv_buf[i+1]=='I'
+                       &&recv_buf[i+2]=='F'
+                       &&recv_buf[i+3]=='F' )
+                    {
+                        IDEB printf("'RIFF' found at pos #%d\n",i);
+                        wav_header_found=1; 
+                        fdw = open(file, O_WRONLY|O_CREAT, 0);
+                        printf("fdw=%d\n",fdw);
+                        if (fdw<0) {
+                            IERR printf("Cannot open file for creation (%s)\n",file);
+                            IERR printf(file_exist(file)?"File exists\n":"File did NOT exist\n");
+                            lwip_close(s);
+                            return fdw;
+                        }
+                    }
+                    else
+                       i++;
+                }
+                if (wav_header_found) {
+                    if (testmode) w=1; else
+                      w = write(fdw, recv_buf+i, r-i);
+                    IDEB2 printf("read=%d, written:%d\n",r,w);
+                    if (w <= -1) {
+                        printf("write error\n");
+                        break;
+                    }
+                }
+            }
+        } while(r > 0);
+
+        close(fdw);
+        lwip_close(s);
+
+        if ( (r>=0) && (w>0) )
+          return rr;
+        else
+          return -1;
+}
+void tskdownload(void* pvParameters) {
+  printf("%s: started\n",__func__);
+  print_mem_status(__func__);
+
+  char filename[FILE_NAME_SIZE];
+  int rc=0;
+  while (xQueueReceive(download_queue, filename, portMAX_DELAY ) == pdTRUE) {
+
+    IDEB print_mem_status(__func__);
+    IDEB printf("%s: downloading %s\n",__func__,filename);
+    rc = download_file (HOST_ADDRESS, HOST_PATH, filename);
+    IDEB printf("%s: File %s download: %s (rc=%d)\n",__func__,filename,(rc>0?"success":"failed"),rc);
+    if (rc>0)
+        request_playback(filename);//TODO: be smarter on what to do after the download
+  }
+  printf("%s: UNEXPECTED TERMINATION",__func__);
+  vQueueDelete(download_queue);
+  vTaskDelete(NULL);
+}
+
+void init_download() {
+    download_queue = xQueueCreate(FILE_DOWNLOAD_QUEUE_SIZE, FILE_NAME_SIZE);
+    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
 }
 
