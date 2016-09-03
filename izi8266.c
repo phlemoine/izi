@@ -59,12 +59,12 @@
 #if 0
 #define HOST_ADDRESS "chainxor.org"
 #define HOST_PATH    "/"
-#define FILE_NAME    "index.html"
+#define TEST_FILE_NAME    "index.html"
 #endif
 #if 1
 #define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
 #define HOST_PATH    "/sampledir/"
-#define FILE_NAME    "test.txt"
+#define TEST_FILE_NAME    "test.txt"
 #endif
 
 #define MQTT_PUB_TOPIC "esp8266/status"
@@ -80,10 +80,14 @@
 #define PRIO_PLAYER 1
 #define PRIO_MQTT    2 // cannot be lower priority or it causes timer stop failures
 #define PRIO_GETHTTP 3
+#define PRIO_DOWNLOAD 3
 #define PRIO_WIFI  5
 #define PRIO_BEAT  4
 #define PRIO_OTHER 6
 
+#define FILE_NAME_SIZE 9
+
+bool request_playback(char*);
 
 /* certs, key, and endpoint */
 extern char *ca_cert, *client_endpoint, *client_cert, *client_key;
@@ -130,6 +134,11 @@ static xQueueHandle dma_queue;
 uint8_t file_buf[DMA_BUFFER_SIZE/2];
 #endif
 
+// audio playback queue, file download queue
+static xQueueHandle download_queue, playback_queue;
+#define AUDIO_PLAYBACK_QUEUE_SIZE 5
+#define FILE_DOWNLOAD_QUEUE_SIZE  5
+
 //helpers
 //
 void print_mem_status(const char* s){
@@ -148,6 +157,14 @@ bool file_exist(char* filename)
 
 //download file
 //
+bool request_download(char* filename) {
+    printf("%s: request to download file %s\n",__func__,filename);
+    if (xQueueSend(download_queue, (void *) filename, 0) == pdFALSE) {
+        IERR printf("Download queue overflow\n");
+        return false;
+    }
+    return true;
+}
 int download_file( char* host, char* path, char* file) {
     IDEB printf ("%s: Download file %s\n",__func__,file);
 int failures=0;
@@ -217,7 +234,7 @@ int failures=0;
         print_mem_status(__func__);
 
 #define SOCKET_RECV_BUF_SIZE 128
-        int testmode=(!strncmp(file,"test.txt",8));
+        int testmode=(!strncmp(file,TEST_FILE_NAME,8));
         int fdw = -1;
         static char recv_buf[SOCKET_RECV_BUF_SIZE];
         int wav_header_found=0,i;
@@ -271,16 +288,40 @@ int failures=0;
         else
           return -1;
 }
+void tskdownload(void* pvParameters) {
+  printf("%s: started\n",__func__);
+  print_mem_status(__func__);
+
+  char filename[FILE_NAME_SIZE];
+  int rc=0;
+  while (xQueueReceive(download_queue, filename, portMAX_DELAY ) == pdTRUE) {
+
+    IDEB print_mem_status(__func__);
+    IDEB printf("%s: downloading %s\n",__func__,filename);
+    rc = download_file (HOST_ADDRESS, HOST_PATH, filename);
+    IDEB printf("%s: File %s download: %s (rc=%d)\n",__func__,filename,(rc>0?"success":"failed"),rc);
+    if (rc>0)
+        request_playback(filename);//TODO: be smarter on what to do after the download
+  }
+  printf("%s: UNEXPECTED TERMINATION",__func__);
+  vQueueDelete(download_queue);
+  vTaskDelete(NULL);
+}
+
+void init_download() {
+    download_queue = xQueueCreate(FILE_DOWNLOAD_QUEUE_SIZE, FILE_NAME_SIZE);
+    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
+}
 
 void http_get_task(void *pvParameters)
 {
     int successes = 0, failures = 0;
     portTickType task_tick,prev_tick;
     task_tick = xTaskGetTickCount();
-    printf("%s: task starting... reading file %s%s%s\n",__func__,HOST_ADDRESS,HOST_PATH,FILE_NAME);
+    printf("%s: task starting... reading file %s%s%s\n",__func__,HOST_ADDRESS,HOST_PATH,TEST_FILE_NAME);
 
     while(1) {
-        int rc = download_file(HOST_ADDRESS,HOST_PATH,FILE_NAME);
+        int rc = download_file(HOST_ADDRESS,HOST_PATH,TEST_FILE_NAME);
         prev_tick = task_tick;
         task_tick = xTaskGetTickCount();
         printf("... done reading file: received %d bytes in %u\n", rc, task_tick-prev_tick);
@@ -473,23 +514,47 @@ int playback_wav(char *filename) {
 
 
 //tasks code
+//audio playback
+bool request_playback(char* filename){
+
+    printf("%s: request to playback %s\n",__func__,filename);
+    if (xQueueSend(playback_queue, (void *) filename, 0) == pdFALSE) {
+        IERR printf("Playback queue overflow\n");
+        return false;
+    }
+    return true;
+}
 void tskplaywav(void *pvParameters) {
 
-    char* filename = (char*)pvParameters;
-    int rc=0;
+  IDEB printf("%s: started\n",__func__);
+  IDEB print_mem_status(__func__);
 
-    print_mem_status(__func__);
-    printf("%s: play %s\n",__func__,filename);
+  char filename[FILE_NAME_SIZE];
+  while (xQueueReceive(playback_queue, filename, portMAX_DELAY ) == pdTRUE) {
+
+    IDEB print_mem_status(__func__);
     if (!file_exist(filename))
     {
-        rc = download_file (HOST_ADDRESS, HOST_PATH, filename);
-        IDEB printf("Download file rc=%d\n",rc);
+        request_download(filename);
+        IDEB printf("%s: File %s download requested",__func__,filename);
     }
-    if (rc>=0)
+    else
+    {
+        IDEB printf("%s: play %s\n",__func__,filename);
         playback_wav(filename);
-    vTaskDelete(NULL);
+    }
+  }
+  IERR printf("%s: UNEXPECTED TERMINATION",__func__);
+  vQueueDelete(playback_queue);
+  vTaskDelete(NULL);
+}
+void init_audio() {
+    playback_queue = xQueueCreate(AUDIO_PLAYBACK_QUEUE_SIZE, FILE_NAME_SIZE);
+    xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 350, NULL, PRIO_PLAYER, NULL);
 }
 
+
+// MQTT tasks
 static void beat_task(void *pvParameters) {
     char msg[16];
     int count = 0;
@@ -544,7 +609,7 @@ static void topic_received(MessageData *md) {
     } else if (!strncmp(message->payload+4, ".wav", 4)) {
         ((char*)message->payload)[8]=0;
         printf("Play %s\n",(char*)message->payload);
-        xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 350, message->payload, PRIO_PLAYER, NULL);
+        request_playback(message->payload);
     } else if (!strncmp(message->payload, "test:file", 9)) {
         if (xTaskCreate(&http_get_task, (signed char *)"get_task", 512, NULL, PRIO_GETHTTP, NULL)
             !=pdPASS) printf("Error in creating task");
@@ -655,9 +720,8 @@ void mqtt_task_loop() {
             if (ret == DISCONNECTED)
                 break;
         }
-        printf("Connection dropped, request restart\n");
+        printf("%s: Connection dropped, request restart\n", __func__);
         ssl_destroy(ssl_conn);
-
         vTaskDelete(NULL);
 }
 
@@ -772,6 +836,8 @@ static void wifi_task(void *pvParameters) {
 }
 
 void tskdelayed(void *pvParameters) {
+    printf("%s: started\n",__func__);
+
     int rc;
 // init tasks
 // group 0
@@ -781,13 +847,12 @@ void tskdelayed(void *pvParameters) {
 // group 1
     vTaskDelay(2000 / portTICK_RATE_MS);
     print_mem_status(__func__);
-    rc=xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 256, TADA_FILE_NAME, PRIO_PLAYER, NULL);
+    request_playback(TADA_FILE_NAME);
+    rc=xTaskCreate(&mqtt_task_init, (int8_t *) "mqtt_task_init", 1536, NULL, PRIO_MQTT, NULL);
     if (rc!=pdPASS) printf("Error in creating task");
 // group 2
     vTaskDelay(5000 / portTICK_RATE_MS);
     print_mem_status(__func__);
-    rc=xTaskCreate(&mqtt_task_init, (int8_t *) "mqtt_task_init", 1536, NULL, PRIO_MQTT, NULL);
-    if (rc!=pdPASS) printf("Error in creating task");
 // group 3
     vTaskDelay(35000 / portTICK_RATE_MS);
     print_mem_status(__func__);
@@ -807,6 +872,8 @@ void user_init(void) {
         printf("Error mount SPIFFS\n");
     }
     publish_queue = xQueueCreate(3, 16);
+    init_audio();
+    init_download();
 
 // hw init
     gpio_enable(GPIO_RED_LED, GPIO_OUTPUT);
