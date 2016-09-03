@@ -1,5 +1,5 @@
 PROGRAM=izi8266
-EXTRA_COMPONENTS = extras/i2s_dma extras/paho_mqtt_c extras/mbedtls extras/spiffs
+EXTRA_COMPONENTS = extras/i2s_dma extras/paho_mqtt_c extras/mbedtls extras/spiffs extras/ws2812
 FLASH_SIZE = 32
 
 

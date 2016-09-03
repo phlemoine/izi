@@ -40,6 +40,8 @@
 #include "lwip/netdb.h"
 #include "lwip/dns.h"
 
+#include "ws2812_rainbow.h"
+
 // check TCP_WND value
 #ifndef TCP_WND
  #error TCP_WND shall be defined to TCP_MSS*2
@@ -214,9 +216,9 @@ int failures=0;
 
         print_mem_status(__func__);
 
-        int fdw = -1;
-        printf("fdw=%d\n",fdw);
 #define SOCKET_RECV_BUF_SIZE 128
+        int testmode=(!strncmp(file,"test.txt",8));
+        int fdw = -1;
         static char recv_buf[SOCKET_RECV_BUF_SIZE];
         int wav_header_found=0,i;
         int r,w=0,rr=0;
@@ -238,15 +240,25 @@ int failures=0;
                         IDEB printf("'RIFF' found at pos #%d\n",i);
                         wav_header_found=1; 
                         fdw = open(file, O_WRONLY|O_CREAT, 0);
+                        printf("fdw=%d\n",fdw);
+                        if (fdw<0) {
+                            IERR printf("Cannot open file for creation (%s)\n",file);
+                            IERR printf(file_exist(file)?"File exists\n":"File did NOT exist\n");
+                            lwip_close(s);
+                            return fdw;
+                        }
                     }
                     else
                        i++;
                 }
                 if (wav_header_found) {
-                    w = write(fdw, recv_buf+i, r-i);
-                    IDEB printf("read=%d, written:%d\n",r,w);
-                    if (w <= -1) 
+                    if (testmode) w=1; else
+                      w = write(fdw, recv_buf+i, r-i);
+                    IDEB2 printf("read=%d, written:%d\n",r,w);
+                    if (w <= -1) {
+                        printf("write error\n");
                         break;
+                    }
                 }
             }
         } while(r > 0);
@@ -536,6 +548,22 @@ static void topic_received(MessageData *md) {
     } else if (!strncmp(message->payload, "test:file", 9)) {
         if (xTaskCreate(&http_get_task, (signed char *)"get_task", 512, NULL, PRIO_GETHTTP, NULL)
             !=pdPASS) printf("Error in creating task");
+    } else if (!strncmp(message->payload, "test:rain", 9)) {
+        ws2812_init();
+        ws2812_control(WS2812_RAINBOW);
+    } else if (!strncmp(message->payload, "test:rgb", 8)) {
+        ws2812_init();
+        ws2812_control_rgb(((char*)(message->payload+8)));
+    } else if (!strncmp(message->payload, "test:col", 8)) {
+        ws2812_init();
+        ws2812_control(
+          ((char*)message->payload)[8]=='b'?WS2812_BLUE:
+          ((char*)message->payload)[8]=='w'?WS2812_WHITE:
+          ((char*)message->payload)[8]=='y'?WS2812_YELLOW:
+          ((char*)message->payload)[8]=='r'?WS2812_RED:
+          ((char*)message->payload)[8]=='p'?WS2812_PURPLE:
+          ((char*)message->payload)[8]=='g'?WS2812_GREEN:WS2812_OFF
+        );
     }
 }
 
@@ -664,11 +692,10 @@ static void mqtt_task_init(void *pvParameters) {
         ret = ssl_connect(ssl_conn, client_endpoint, MQTT_PORT);
 
         if (ret) {
-            printf("error connectig to MQTT server: %d\n", ret);
+            IERR printf("error connecting to MQTT server: %d\n", ret);
             ssl_destroy(ssl_conn);
             continue;
         }
-        IDEB printf("Connected to MQTT server\n");
         NewMQTTClient(&client, &network, 5000, mqtt_buf, 100, mqtt_readbuf,
                 100);
 
@@ -686,7 +713,7 @@ static void mqtt_task_init(void *pvParameters) {
             ssl_destroy(ssl_conn);
             continue;
         }
-        printf("done sending MQTT connect\n");
+        IDEB printf("MQTT: Connected\n");
         break;
     }
 
