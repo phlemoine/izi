@@ -22,8 +22,6 @@
 #include "hizi8266.h"
 #include "hfile.h"
 
-#include "haudio.h" // required for audio callback... tobe removed
-#pragma message "remove include of haudio"
 
 // check TCP_WND value
 #ifndef TCP_WND
@@ -39,21 +37,19 @@
 
 // program const
 #define WEB_PORT "80"
-#if 0
-#define HOST_ADDRESS "chainxor.org"
-#define HOST_PATH    "/"
-#define TEST_FILE_NAME    "index.html"
-#endif
-#if 1
 #define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
 #define HOST_PATH    "/sampledir/"
 #define TEST_FILE_NAME    "test.txt"
-#endif
 
 
 static xQueueHandle download_queue;
 #define FILE_DOWNLOAD_QUEUE_SIZE  5
+typedef struct {
+  char filename[FILE_NAME_SIZE];
+  void* callback;
+} download_queue_item_t;
 
+// code
 bool file_exist(char* filename)
 {
   int f = open(filename, O_RDONLY);
@@ -65,8 +61,14 @@ bool file_exist(char* filename)
 //download file
 //
 bool request_download(char* filename) {
+    return request_download_cb(filename,NULL);
+}
+bool request_download_cb(char* filename, void* cb) {
     printf("%s: request to download file %s\n",__func__,filename);
-    if (xQueueSend(download_queue, (void *) filename, 0) == pdFALSE) {
+    download_queue_item_t item;
+    memcpy(item.filename,filename,FILE_NAME_SIZE);
+    item.callback=cb;
+    if (xQueueSend(download_queue, (void *) &item, 0) == pdFALSE) {
         IERR printf("Download queue overflow\n");
         return false;
     }
@@ -199,16 +201,18 @@ void tskdownload(void* pvParameters) {
   printf("%s: started\n",__func__);
   print_mem_status(__func__);
 
-  char filename[FILE_NAME_SIZE];
+  download_queue_item_t item;
   int rc=0;
-  while (xQueueReceive(download_queue, filename, portMAX_DELAY ) == pdTRUE) {
+  while (xQueueReceive(download_queue, &item, portMAX_DELAY ) == pdTRUE) {
 
     IDEB print_mem_status(__func__);
-    IDEB printf("%s: downloading %s\n",__func__,filename);
-    rc = download_file (HOST_ADDRESS, HOST_PATH, filename);
-    IDEB printf("%s: File %s download: %s (rc=%d)\n",__func__,filename,(rc>0?"success":"failed"),rc);
-    if (rc>0)
-        request_playback(filename);//TODO: be smarter on what to do after the download
+    IDEB printf("%s: downloading %s\n",__func__,item.filename);
+    rc = download_file (HOST_ADDRESS, HOST_PATH, item.filename);
+    IDEB printf("%s: File %s download: %s (rc=%d)\n",__func__,item.filename,(rc>0?"success":"failed"),rc);
+    if ( (rc>0) && (item.callback) ) {
+        typedef void (*call_back) (char*);
+        ((call_back)item.callback)(item.filename);
+    }
   }
   printf("%s: UNEXPECTED TERMINATION",__func__);
   vQueueDelete(download_queue);
@@ -216,7 +220,7 @@ void tskdownload(void* pvParameters) {
 }
 
 void init_download() {
-    download_queue = xQueueCreate(FILE_DOWNLOAD_QUEUE_SIZE, FILE_NAME_SIZE);
+    download_queue = xQueueCreate(FILE_DOWNLOAD_QUEUE_SIZE, sizeof(download_queue_item_t));
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
 }
 

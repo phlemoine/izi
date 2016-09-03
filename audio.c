@@ -246,8 +246,8 @@ void tskplaywav(void *pvParameters) {
     IDEB print_mem_status(__func__);
     if (!file_exist(filename))
     {
-        request_download(filename);
-        IDEB printf("%s: File %s download requested",__func__,filename);
+        request_download_cb(filename,playback_wav);
+        IDEB printf("%s: File %s download requested\n",__func__,filename);
     }
     else
     {

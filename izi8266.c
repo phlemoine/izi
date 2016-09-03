@@ -29,13 +29,7 @@
 
 // this must be ahead of any mbedtls header files so the local mbedtls/config.h can be properly referenced
 #include "ssl_connection.h"
-/*
-#include "lwip/err.h"
-#include "lwip/sockets.h"
-#include "lwip/sys.h"
-#include "lwip/netdb.h"
-#include "lwip/dns.h"
-*/
+
 #include "hizi8266.h"
 #include "ws2812_rainbow.h"
 #include "haudio.h"
@@ -43,17 +37,6 @@
 
 
 // program const
-#define WEB_PORT "80"
-#if 0
-#define HOST_ADDRESS "chainxor.org"
-#define HOST_PATH    "/"
-#define TEST_FILE_NAME    "index.html"
-#endif
-#if 1
-#define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
-#define HOST_PATH    "/sampledir/"
-#define TEST_FILE_NAME    "test.txt"
-#endif
 
 #define MQTT_PUB_TOPIC "esp8266/status"
 #define MQTT_SUB_TOPIC "esp8266/control"
@@ -83,9 +66,17 @@ uint8_t mqtt_readbuf[100];
 MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
 
 
-
-
-
+#define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
+#define HOST_PATH    "/sampledir/"
+#define TEST_FILE_NAME    "test.txt"
+void  test_file_task(void* pvParameters)
+{
+  while ( 1 ) {
+        request_download(TEST_FILE_NAME);
+        vTaskDelay(10000 / portTICK_RATE_MS);
+  }
+}
+/*
 void http_get_task(void *pvParameters)
 {
     int successes = 0, failures = 0;
@@ -106,7 +97,7 @@ void http_get_task(void *pvParameters)
         vTaskDelay(10000 / portTICK_RATE_MS);
     }
 }
-
+*/
 
 // MQTT tasks
 static void beat_task(void *pvParameters) {
@@ -165,8 +156,12 @@ static void topic_received(MessageData *md) {
         printf("Play %s\n",(char*)message->payload);
         request_playback(message->payload);
     } else if (!strncmp(message->payload, "test:file", 9)) {
+        if (xTaskCreate(&test_file_task, (signed char *)"test_file_task", 150, NULL, PRIO_GETHTTP, NULL)
+            !=pdPASS) printf("Error in creating task");
+/*
         if (xTaskCreate(&http_get_task, (signed char *)"get_task", 512, NULL, PRIO_GETHTTP, NULL)
             !=pdPASS) printf("Error in creating task");
+*/
     } else if (!strncmp(message->payload, "test:rain", 9)) {
         ws2812_init();
         ws2812_control(WS2812_RAINBOW);
