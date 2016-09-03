@@ -4,3 +4,4 @@ report on mem usage and spiffs usage
 add a command to format spiffs
 add ws2812: finalize 0xFFFFFF code, understand color trick
 handle color change in queue
+restart mqtt init when ssl_reset 

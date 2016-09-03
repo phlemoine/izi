@@ -657,7 +657,8 @@ void mqtt_task_loop() {
         }
         printf("Connection dropped, request restart\n");
         ssl_destroy(ssl_conn);
-    
+
+        vTaskDelete(NULL);
 }
 
 static void mqtt_task_init(void *pvParameters) {
