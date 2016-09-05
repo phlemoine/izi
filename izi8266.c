@@ -10,6 +10,8 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include <queue.h>
+#include <semphr.h>
+
 #include <ssid_config.h>
 
 #include <espressif/esp_system.h>
@@ -65,6 +67,12 @@ uint8_t mqtt_buf[100];
 uint8_t mqtt_readbuf[100];
 MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
 
+// semaphore
+// protect i2s pins use for
+//   - i2s audio
+//   - rx/tx uart
+//   - ws2812 ??
+xSemaphoreHandle xSemaphore_i2pins;
 
 #define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
 #define HOST_PATH    "/sampledir/"
@@ -261,6 +269,7 @@ void mqtt_task_loop() {
                 ret = MQTTPublish(&client, MQTT_PUB_TOPIC, &message);
                 if (ret != SUCCESS) {
                     printf("error while publishing message: %d\n", ret);
+                    ssl_reset=1;
                     break;
                 }
             }
@@ -423,6 +432,7 @@ void user_init(void) {
     publish_queue = xQueueCreate(3, 16);
     init_audio();
     init_download();
+    xSemaphore_i2pins = xSemaphoreCreateMutex();
 
 // hw init
     gpio_enable(GPIO_RED_LED, GPIO_OUTPUT);

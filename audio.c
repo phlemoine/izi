@@ -11,6 +11,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include <queue.h>
+#include <semphr.h>
 
 #include <espressif/esp_system.h>
 
@@ -32,6 +33,7 @@
 
 static xQueueHandle playback_queue;
 #define AUDIO_PLAYBACK_QUEUE_SIZE 5
+extern xSemaphoreHandle xSemaphore_i2pins;
 
 // Circular list of descriptors
 static dma_descriptor_t dma_block_list[MAX_DMA_QUEUE_SIZE];
@@ -198,17 +200,19 @@ int playback_wav(char *filename) {
         return -2;
     }
 
-    // init dma and i2s port
-    i2s_clock_div_t clock_div = i2s_get_clock_div(wav_header.sample_rate * 2 * 16);
-    IDEB printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
-    i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};
-    i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
     // done with init and finding atual data. start playback
     if (!init_descriptors_list() ) { 
         IERR printf("%s: error init_descriptors\n",__func__);
         close(fdr);
         return -3;
     } 
+    // init dma and i2s port
+    if (xSemaphoreTake(xSemaphore_i2pins, portMAX_DELAY) == pdFALSE)
+        return -9999;
+    i2s_clock_div_t clock_div = i2s_get_clock_div(wav_header.sample_rate * 2 * 16);
+    IDEB printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
+    i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};
+    i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
     underrun_counter = 0;
 //sdk_system_update_cpu_freq(160);
     i2s_dma_start(dma_block_list);
@@ -219,6 +223,9 @@ int playback_wav(char *filename) {
     clear_descriptors_list();
     vQueueDelete(dma_queue);
     close(fdr);
+
+    if (xSemaphoreGive(xSemaphore_i2pins) == pdFALSE)
+        return -9998;
 
     IDEB printf("underrun counter: dma: %d\n", underrun_counter);
     return rc;

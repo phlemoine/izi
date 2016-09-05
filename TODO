@@ -1,7 +1,14 @@
-improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
-report on mem usage and spiffs usage
-add a command to format spiffs
-add ws2812: finalize 0xFFFFFF code, understand color trick
-handle color change in queue
-restart mqtt init when ssl_reset 
-redesign test file / http get task to use less memory and reuse the download queue
+enhancements
+  change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
+  report on mem usage and spiffs usage
+  add a command to format spiffs
+  handle color change in queue
+  embed commit id from rtos , izi and other repos in binary. also mention is repo is dirty
+  look at i2s clock dividers
+
+annoying bugs
+  improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
+
+critical bugs
+  add ws2812: finalize 0xFFFFFF code, understand color trick
+  restart mqtt init when ssl_reset
