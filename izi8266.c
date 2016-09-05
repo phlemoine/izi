@@ -186,6 +186,10 @@ static void topic_received(MessageData *md) {
           ((char*)message->payload)[8]=='p'?WS2812_PURPLE:
           ((char*)message->payload)[8]=='g'?WS2812_GREEN:WS2812_OFF
         );
+    } else if (!strncmp(message->payload, "test:take", 9)) {
+        xSemaphoreTake(xSemaphore_i2pins, portMAX_DELAY);
+    } else if (!strncmp(message->payload, "test:give", 9)) {
+        xSemaphoreGive(xSemaphore_i2pins);
     }
 }
 
