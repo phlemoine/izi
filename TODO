@@ -1,5 +1,4 @@
 enhancements
-  change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
   report on mem usage and spiffs usage from beat task
   add a command to format spiffs
   handle color change in queue
@@ -11,10 +10,17 @@ enhancements
 
 annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
+    = change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
+
+critical features
+  file system cleanup when a new file cannot be download
+  add sniffer (HW)
+  add sniffer (SW)
+  add ws2812: finalize 0xFFFFFF code
+
 
 critical bugs
-  add ws2812: finalize 0xFFFFFF code, understand color trick
   restart mqtt init when ssl_reset
+  led color randomly change after audio playback
 
 
-add sniffer (HW)

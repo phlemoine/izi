@@ -12,8 +12,7 @@ bool request_download(char* filename);
 
 #define PRIO_PLAYER 1
 #define PRIO_MQTT    2 // cannot be lower priority or it causes timer stop failures
-#define PRIO_GETHTTP 3
-#define PRIO_DOWNLOAD 3
+#define PRIO_DOWNLOAD 5
 #define PRIO_WIFI  5
 #define PRIO_BEAT  4
 #define PRIO_OTHER 6

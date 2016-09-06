@@ -2,7 +2,6 @@
  */
 #define LWIP_POSIX_SOCKETS_IO_NAMES         0
 
-
 #include "esp/uart.h"
 
 #include <string.h>
@@ -175,7 +174,7 @@ static void topic_received(MessageData *md) {
         printf("Play %s\n",(char*)message->payload);
         request_playback(message->payload);
     } else if (!strncmp(message->payload, "test:file", 9)) {
-        if (xTaskCreate(&test_file_task, (signed char *)"test_file_task", 150, NULL, PRIO_GETHTTP, NULL)
+        if (xTaskCreate(&test_file_task, (signed char *)"test_file_task", 150, NULL, PRIO_OTHER, NULL)
             !=pdPASS) printf("Error in creating task");
 /*
         if (xTaskCreate(&http_get_task, (signed char *)"get_task", 512, NULL, PRIO_GETHTTP, NULL)
@@ -457,6 +456,8 @@ void user_init(void) {
     if (esp_spiffs_mount() != SPIFFS_OK) {
         printf("Error mount SPIFFS\n");
     }
+    print_fs_info(__func__);
+
     publish_queue = xQueueCreate(3, 16);
     init_audio();
     init_download();

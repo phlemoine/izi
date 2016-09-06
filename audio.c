@@ -91,7 +91,7 @@ static inline bool init_descriptors_list()
         dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
         dma_block_list[i].next_link_ptr = &dma_block_list[i+1];
     }
-    IDEB printf("allocated %d DMA blocks -",max);
+    IDEB printf("alloc ok %d DMA blocks -",max);
     IDEB print_mem_status("");
     dma_block_list[max-1].next_link_ptr = &dma_block_list[0];
 
