@@ -126,7 +126,7 @@ static void beat_task(void *pvParameters) {
             IERR printf("Publish queue overflow\n");
         }
 
-        vTaskDelay(10000 / portTICK_RATE_MS);
+        vTaskDelay(10*60*1000 / portTICK_RATE_MS);
     }
 }
 
@@ -184,6 +184,13 @@ static void topic_received(MessageData *md) {
           ((char*)message->payload)[8]=='y'?WS2812_YELLOW:
           ((char*)message->payload)[8]=='r'?WS2812_RED:
           ((char*)message->payload)[8]=='p'?WS2812_PURPLE:
+          ((char*)message->payload)[8]=='t'?WS2812_TURQUOISE:
+          ((char*)message->payload)[8]=='e'?WS2812_EMERALD:
+          ((char*)message->payload)[8]=='l'?WS2812_LILAS:
+          ((char*)message->payload)[8]=='o'?WS2812_ORANGE:
+          ((char*)message->payload)[8]=='s'?WS2812_SALMON:
+          ((char*)message->payload)[8]=='c'?WS2812_CORAL:
+          ((char*)message->payload)[8]=='d'?WS2812_DARK_ORANGE:
           ((char*)message->payload)[8]=='g'?WS2812_GREEN:WS2812_OFF
         );
     } else if (!strncmp(message->payload, "test:take", 9)) {

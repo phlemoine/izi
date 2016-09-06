@@ -1,6 +1,7 @@
 enhancements
   change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
   report on mem usage and spiffs usage
+  publish frequency increase
   add a command to format spiffs
   handle color change in queue
   embed commit id from rtos , izi and other repos in binary. also mention is repo is dirty
