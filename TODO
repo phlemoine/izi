@@ -16,8 +16,8 @@ critical features
   file system cleanup when a new file cannot be download
   add sniffer (HW)
   add sniffer (SW)
-  add ws2812: finalize 0xFFFFFF code
-
+  handle certificated provisioning
+  AP configuration
 
 critical bugs
   restart mqtt init when ssl_reset

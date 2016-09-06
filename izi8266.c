@@ -185,7 +185,7 @@ static void topic_received(MessageData *md) {
         ws2812_control(WS2812_RAINBOW);
     } else if (!strncmp(message->payload, "test:rgb", 8)) {
         ws2812_init();
-        ws2812_control_rgb(((char*)(message->payload+8)));
+        ws2812_control_rgb(((unsigned char*)(message->payload+8)));
     } else if (!strncmp(message->payload, "test:col", 8)) {
         ws2812_init();
         ws2812_control(

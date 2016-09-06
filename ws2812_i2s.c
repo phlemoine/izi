@@ -131,29 +131,25 @@ printf("green\n");
     return true;
 }
 
-bool ws2812_control_rgb(char* c)
+bool ws2812_control_rgb(unsigned char* c)
 {
   // c should be 0xrrggbb
   // 0 30
   // 9 39
   // a 61 A 41
   // f 66 F 46
-  int r,g,b;
-  c[8]=0;
-printf("%s\n",c);
-printf("%c\n",c[2]);
-printf("%x\n",c[2]);
-printf("%d\n",c[2]&0x0F);
-printf("%d\n",(c[2]&0x0F)+9);
+  unsigned int r,g,b;
+  r =(c[2]>0x40?(c[2]&0x0F)+9:c[2]&0x0F)<<4;
+  r|=(c[3]>0x40?(c[3]&0x0F)+9:c[3]&0x0F);
+  g =(c[4]>0x40?(c[4]&0x0F)+9:c[4]&0x0F)<<4;
+  g|=(c[5]>0x40?(c[5]&0x0F)+9:c[5]&0x0F);
+  b =(c[6]>0x40?(c[6]&0x0F)+9:c[6]&0x0F)<<4;
+  b|=(c[7]>0x40?(c[7]&0x0F)+9:c[7]&0x0F);
 
-
-  r =(c[2]>0x60?(c[2]&0x0F)+9:c[2]&0x0F)<<4;
-  r|=(c[3]>0x60?(c[3]&0x0F)+9:c[3]&0x0F);
-  g =(c[4]>0x60?(c[4]&0x0F)+9:c[4]&0x0F)<<4;
-  g|=(c[5]>0x60?(c[5]&0x0F)+9:c[5]&0x0F);
-  b =(c[6]>0x60?(c[6]&0x0F)+9:c[6]&0x0F)<<4;
-  b|=(c[7]>0x60?(c[7]&0x0F)+9:c[7]&0x0F);
-printf("%x %x %x\n",r,g,b);
+  uint32_t colour_i;
+  colour_i=r<<16 | g<<8 | b;
+  IDEB2 printf("red:%x,green:%x,blue:%x ==> %x\n",r,g,b, colour_i);
+  xTaskCreate(&tskws2812, (signed char *)"tskws2812", 512, (void*)colour_i, 2, NULL);
 
   return true;
 }
