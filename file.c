@@ -221,6 +221,12 @@ void tskdownload(void* pvParameters) {
   vTaskDelete(NULL);
 }
 
+int delete_file(char *f)
+{
+  extern spiffs fs;
+  return SPIFFS_remove(&fs, f);
+}
+
 void init_download() {
     download_queue = xQueueCreate(FILE_DOWNLOAD_QUEUE_SIZE, sizeof(download_queue_item_t));
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
