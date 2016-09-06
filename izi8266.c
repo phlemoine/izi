@@ -107,6 +107,13 @@ void http_get_task(void *pvParameters)
 }
 */
 
+void print_mem_status(const char* s){
+    uint32_t free_heap = xPortGetFreeHeapSize();
+    uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
+    IDEB if (s && *s) printf("%s:",s);
+    IDEB printf(" free heap %u, free stack %u\n", free_heap, free_stack * 4);
+}
+
 // MQTT tasks
 static void beat_task(void *pvParameters) {
     char msg[16];

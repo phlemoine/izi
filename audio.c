@@ -203,14 +203,17 @@ int playback_wav(char *filename) {
     }
 
     // done with init and finding atual data. start playback
+    if (xSemaphoreTake(xSemaphore_i2pins, portMAX_DELAY) == pdFALSE)
+        return -9999;
+
     if (!init_descriptors_list() ) { 
         IERR printf("%s: error init_descriptors\n",__func__);
         close(fdr);
+        if (xSemaphoreGive(xSemaphore_i2pins) == pdFALSE)
+            return -9998;
         return -3;
     } 
     // init dma and i2s port
-    if (xSemaphoreTake(xSemaphore_i2pins, portMAX_DELAY) == pdFALSE)
-        return -9999;
     i2s_clock_div_t clock_div = i2s_get_clock_div(wav_header.sample_rate * 2 * 16);
     IDEB printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
     i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};

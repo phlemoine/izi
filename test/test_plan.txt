@@ -3,6 +3,7 @@
   turn led on and off, check some colors
   play audio file from fs
   play new audio file from download
+  queue few audio playback request including downlod request
 
 2- Advanced Tests
   loop over file fownload and simultaneous pusblish/receive mqtt messages
