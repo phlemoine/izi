@@ -33,7 +33,7 @@
 #include "ssl_connection.h"
 
 #include "hizi8266.h"
-#include "ws2812_rainbow.h"
+#include "ws2812_i2s.h"
 #include "haudio.h"
 #include "hfile.h"
 
