@@ -74,8 +74,8 @@ static inline bool init_descriptors_list()
         dma_block_list[i].unused = 0;
         dma_block_list[i].buf_ptr = pvPortMalloc(DMA_BUFFER_SIZE);
         if (dma_block_list[i].buf_ptr == NULL) {
-            printf("alloc failed: %d\n",i);
             if (i<MIN_DMA_QUEUE_SIZE) {
+              IERR printf("alloc failed: allocated %d, min is %d \n",i,MIN_DMA_QUEUE_SIZE);
               clear_descriptors_list();
               return false; 
             } else {
@@ -83,14 +83,16 @@ static inline bool init_descriptors_list()
               break;
             }
         } else {
-            printf("alloc ok: %d - ",i);
-            print_mem_status("");
+            IDEB2 printf("alloc ok: %d -",i);
+            IDEB2 print_mem_status("");
         }
         memset(dma_block_list[i].buf_ptr, 0, DMA_BUFFER_SIZE);
         dma_block_list[i].datalen = DMA_BUFFER_SIZE;
         dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
         dma_block_list[i].next_link_ptr = &dma_block_list[i+1];
     }
+    IDEB printf("allocated %d DMA blocks -",max);
+    IDEB print_mem_status("");
     dma_block_list[max-1].next_link_ptr = &dma_block_list[0];
 
     // The queue depth is one smaller than the amount of buffers we have,
@@ -244,10 +246,11 @@ bool request_playback(char* filename){
 }
 void tskplaywav(void *pvParameters) {
 
-  IDEB printf("%s: started\n",__func__);
-  IDEB print_mem_status(__func__);
-
   char filename[FILE_NAME_SIZE];
+
+  IDEB printf("%s: started -",__func__);
+  IDEB print_mem_status("");
+
   while (xQueueReceive(playback_queue, filename, portMAX_DELAY ) == pdTRUE) {
 
     IDEB print_mem_status(__func__);

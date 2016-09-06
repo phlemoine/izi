@@ -112,6 +112,9 @@ static void beat_task(void *pvParameters) {
     char msg[16];
     int count = 0;
 
+    printf("%s: started -", __func__);
+    print_mem_status("");
+
     while (1) {
         if (!wifi_alive) {
             vTaskDelay(1000 / portTICK_RATE_MS);
@@ -255,7 +258,8 @@ void mqtt_task_loop() {
 
     int ret = 0;
 
-    printf("%s: started\n", __func__);
+    printf("%s: started -", __func__);
+    print_mem_status("");
 
         MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
         xQueueReset(publish_queue);
@@ -298,12 +302,13 @@ static void mqtt_task_init(void *pvParameters) {
     int ret = 0;
     char mqtt_client_id[20];
 
+    printf("%s: started -", __func__);
+    print_mem_status("");
+
     memset(&client, 0 , sizeof(MQTTClient));
     memset(mqtt_client_id, 0, sizeof(mqtt_client_id));
     strcpy(mqtt_client_id, "ESP-");
     strcat(mqtt_client_id, get_my_id());
-
-    printf("%s: started\n", __func__);
 
     while (1) {
         if (!wifi_alive) {
@@ -321,7 +326,6 @@ static void mqtt_task_init(void *pvParameters) {
         network.mqttread = mqtt_ssl_read;
         network.mqttwrite = mqtt_ssl_write;
 
-        print_mem_status(__func__);
         printf("%s: Connecting to MQTT server %s\n", __func__, client_endpoint);
         ret = ssl_connect(ssl_conn, client_endpoint, MQTT_PORT);
 
@@ -356,6 +360,8 @@ static void mqtt_task_init(void *pvParameters) {
     ret=xTaskCreate(&beat_task, (int8_t *) "beat_task", 170, NULL, PRIO_BEAT, NULL);
     if (ret!=pdPASS) printf ("failed to start mqtt beat");
 
+    printf("%s: exit -", __func__);
+    print_mem_status(NULL);
     vTaskDelete(NULL);
 }
 
@@ -363,6 +369,9 @@ static void wifi_task(void *pvParameters) {
     uint8_t status = 0;
     uint8_t retries = 30;
     struct sdk_station_config config = { .ssid = WIFI_SSID, .password = WIFI_PASS, };
+
+    printf("%s: started -", __func__);
+    print_mem_status("");
 
     printf("%s: Connecting to WiFi\n", __func__);
     sdk_wifi_set_opmode (STATION_MODE);
@@ -402,15 +411,19 @@ static void wifi_task(void *pvParameters) {
         printf("WiFi: disconnected\n");
         vTaskDelay(1000 / portTICK_RATE_MS);
     }
+    printf("%s: UNEXPECTED TERMINATION (for now)\n",__func__);
+    printf("%s: exit -", __func__);
+    print_mem_status(NULL);
+    vTaskDelete(NULL);
 }
 
 void tskdelayed(void *pvParameters) {
-    printf("%s: started\n",__func__);
+    printf("%s: started -",__func__);
+    print_mem_status("");
 
     int rc;
 // init tasks
 // group 0
-    print_mem_status(__func__);
     rc=xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 180, NULL, PRIO_WIFI, NULL);
     if (rc!=pdPASS) printf("Error in creating task");
 // group 1
@@ -419,14 +432,10 @@ void tskdelayed(void *pvParameters) {
     request_playback(TADA_FILE_NAME);
     rc=xTaskCreate(&mqtt_task_init, (int8_t *) "mqtt_task_init", 1536, NULL, PRIO_MQTT, NULL);
     if (rc!=pdPASS) printf("Error in creating task");
-// group 2
-    vTaskDelay(5000 / portTICK_RATE_MS);
-    print_mem_status(__func__);
-// group 3
-    vTaskDelay(35000 / portTICK_RATE_MS);
-    print_mem_status(__func__);
 // all done 
 // TODO: wait here for mqtt loop to exit ... this will mean it needs a reinit... loop on mqtt init
+    printf("%s: exit -", __func__);
+    print_mem_status(NULL);
     vTaskDelete(NULL);
 }
 
@@ -454,4 +463,3 @@ void user_init(void) {
 // init tasks
     xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_OTHER, NULL);
 }
-

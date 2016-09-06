@@ -1,12 +1,13 @@
 enhancements
   change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
-  report on mem usage and spiffs usage
-  publish frequency increase
+  report on mem usage and spiffs usage from beat task
   add a command to format spiffs
   handle color change in queue
   embed commit id from rtos , izi and other repos in binary. also mention is repo is dirty
   look at i2s clock dividers
-  debug mesage for audio alloc to report "alloc done" , not failed. report a failed if min buffer is not reached
+  use beat_task to monitor wifi and ssl connection
+  beat task to format message to publish, mqqt loop to post msg as is
+  start loop task after init has exited, not right before exit
 
 annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
@@ -14,3 +15,6 @@ annoying bugs
 critical bugs
   add ws2812: finalize 0xFFFFFF code, understand color trick
   restart mqtt init when ssl_reset
+
+
+add sniffer (HW)

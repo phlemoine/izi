@@ -198,8 +198,8 @@ int failures=0;
           return -1;
 }
 void tskdownload(void* pvParameters) {
-  printf("%s: started\n",__func__);
-  print_mem_status(__func__);
+  printf("%s: started -",__func__);
+  print_mem_status("");
 
   download_queue_item_t item;
   int rc=0;

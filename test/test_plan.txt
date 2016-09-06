@@ -1,0 +1,15 @@
+1- Regression Tests
+  download files
+  turn led on and off, check some colors
+  play audio file from fs
+  play new audio file from download
+
+2- Advanced Tests
+  loop over file fownload and simultaneous pusblish/receive mqtt messages
+  forced loss of wifi connection
+  forced loss of ssll-connection (or simulate? or wifi is enough?)
+  download 404 file
+
+3- Ship Ready Tests
+  certificate provisioning
+  night stress tests
