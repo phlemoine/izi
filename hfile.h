@@ -5,5 +5,6 @@ bool request_download_cb(char* filename, void* callback);
 bool request_download(char* filename);
 bool file_exist(char* filename);
 void init_download();
+void print_fs_info(char *s);
 
 #endif

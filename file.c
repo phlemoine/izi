@@ -76,6 +76,7 @@ bool request_download_cb(char* filename, void* cb) {
 }
 int download_file( char* host, char* path, char* file) {
     IDEB printf ("%s: Download file %s\n",__func__,file);
+    IDEB print_fs_info(__func__);
 int failures=0;
     int s;
 
@@ -224,3 +225,12 @@ void init_download() {
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
 }
 
+void print_fs_info(char *s)
+{
+  u32_t total,used;
+  extern spiffs fs;
+
+  SPIFFS_info(&fs, &total, &used);
+  IDEB if (s) printf("%s: ",s);
+  IDEB printf("file system: total:%d, used:%d\n",total,used);
+}

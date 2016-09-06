@@ -123,6 +123,7 @@ static void beat_task(void *pvParameters) {
 
         IDEB printf("%s: Schedule to publish\n",__func__);
         IDEB print_mem_status(__func__);
+        IDEB print_fs_info(__func__);
 
         snprintf(msg, sizeof(msg), "%d", count);
         if (xQueueSend(publish_queue, (void *) msg, 0) == pdFALSE) {
@@ -384,13 +385,13 @@ static void wifi_task(void *pvParameters) {
             status = sdk_wifi_station_get_connect_status();
             printf("%s: status = %d\n", __func__, status);
             if (status == STATION_WRONG_PASSWORD) {
-                printf("WiFi: wrong password\n");
+                IERR printf("WiFi: wrong password\n");
                 break;
             } else if (status == STATION_NO_AP_FOUND) {
-                printf("WiFi: AP not found\n");
+                IERR printf("WiFi: AP not found\n");
                 break;
             } else if (status == STATION_CONNECT_FAIL) {
-                printf("WiFi: connection failed\n");
+                IERR printf("WiFi: connection failed\n");
                 break;
             }
             vTaskDelay(1000 / portTICK_RATE_MS);
@@ -400,15 +401,15 @@ static void wifi_task(void *pvParameters) {
         while ((status = sdk_wifi_station_get_connect_status())
                 == STATION_GOT_IP) {
             if (wifi_alive == 0) {
-                printf("WiFi: Connected\n");
+                IDEB printf("WiFi: Connected\n");
                 wifi_alive = 1;
             }
             vTaskDelay(5000 / portTICK_RATE_MS);
-            print_mem_status(__func__);
+            IDEB print_mem_status(__func__);
         }
 
         wifi_alive = 0;
-        printf("WiFi: disconnected\n");
+        IERR printf("WiFi: disconnected\n");
         vTaskDelay(1000 / portTICK_RATE_MS);
     }
     printf("%s: UNEXPECTED TERMINATION (for now)\n",__func__);
