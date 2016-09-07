@@ -35,6 +35,7 @@
 #include "ws2812_i2s.h"
 #include "haudio.h"
 #include "hfile.h"
+#include "sniffer.h"
 
 
 // program const
@@ -439,6 +440,10 @@ void tskdelayed(void *pvParameters) {
     request_playback(TADA_FILE_NAME);
     rc=xTaskCreate(&mqtt_task_init, (int8_t *) "mqtt_task_init", 1536, NULL, PRIO_MQTT, NULL);
     if (rc!=pdPASS) printf("Error in creating task");
+// group 2
+    vTaskDelay(20000 / portTICK_RATE_MS);
+    print_mem_status(__func__);
+    init_sniffer();
 // all done 
 // TODO: wait here for mqtt loop to exit ... this will mean it needs a reinit... loop on mqtt init
     printf("%s: exit -", __func__);
@@ -459,9 +464,10 @@ void user_init(void) {
     print_fs_info(__func__);
 
     publish_queue = xQueueCreate(3, 16);
+    xSemaphore_i2pins = xSemaphoreCreateMutex();
+
     init_audio();
     init_download();
-    xSemaphore_i2pins = xSemaphoreCreateMutex();
 
 // hw init
     gpio_enable(GPIO_RED_LED, GPIO_OUTPUT);

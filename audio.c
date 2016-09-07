@@ -266,6 +266,11 @@ void tskplaywav(void *pvParameters) {
     {
         IDEB printf("%s: play %s\n",__func__,filename);
         playback_wav(filename);
+#ifdef DEBUG_FILE_SYSTEM_SLOW
+extern int delete_file(char*);
+delete_file(filename);
+#endif
+
     }
   }
   IERR printf("%s: UNEXPECTED TERMINATION",__func__);

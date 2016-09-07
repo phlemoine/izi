@@ -142,7 +142,11 @@ int failures=0;
 
         print_mem_status(__func__);
 
+#ifdef DEBUG_FILE_SYSTEM_SLOW
+#define SOCKET_RECV_BUF_SIZE 1024
+#else
 #define SOCKET_RECV_BUF_SIZE 128
+#endif
         int testmode=(!strncmp(file,TEST_FILE_NAME,8));
         int fdw = -1;
         static char recv_buf[SOCKET_RECV_BUF_SIZE];
@@ -179,10 +183,15 @@ int failures=0;
                 }
                 if (wav_header_found) {
                     if (testmode) w=1; else
+{
                       w = write(fdw, recv_buf+i, r-i);
+#ifdef DEBUG_FILE_SYSTEM_SLOW
+taskYIELD();
+#endif
+}
                     IDEB2 printf("read=%d, written:%d\n",r,w);
                     if (w <= -1) {
-                        IERR printf("write error\n");
+                        IERR printf("FATAL : Write error %d\n",w);
                         break;
                     }
                 }
@@ -229,7 +238,11 @@ int delete_file(char *f)
 
 void init_download() {
     download_queue = xQueueCreate(FILE_DOWNLOAD_QUEUE_SIZE, sizeof(download_queue_item_t));
+#ifdef DEBUG_FILE_SYSTEM_SLOW
+    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 560, NULL, PRIO_DOWNLOAD, NULL);
+#else
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
+#endif
 }
 
 void print_fs_info(const char *s)

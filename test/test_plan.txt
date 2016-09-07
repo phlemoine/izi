@@ -1,9 +1,12 @@
 1- Regression Tests
-  download files
-  turn led on and off, check some colors
-  play audio file from fs
-  play new audio file from download
-  queue few audio playback request including downlod request
+  TC1
+    play audio file from fs: tada.wav
+  TC2 turn led on and off, check some colors: cecilia.sh
+    ends with led off
+  TC3 download files
+    play new audio file from download
+  TC4
+    queue few audio playback request including download request: load-fs2.sh
 
 2- Advanced Tests
   loop over file fownload and simultaneous pusblish/receive mqtt messages

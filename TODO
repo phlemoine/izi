@@ -1,5 +1,5 @@
 enhancements
-  report on mem usage and spiffs usage from beat task
+  report on mem usage and spiffs usage from beat task for all tasks
   add a command to format spiffs
   handle color change in queue
   embed commit id from rtos , izi and other repos in binary. also mention is repo is dirty
@@ -7,20 +7,21 @@ enhancements
   use beat_task to monitor wifi and ssl connection
   beat task to format message to publish, mqqt loop to post msg as is
   start loop task after init has exited, not right before exit
+  "gradient" feature with 3 color points
 
 annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
     = change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
 
 critical features
-  file system cleanup when a new file cannot be download
+  file system cleanup when a new file cannot be downloaded
   add sniffer (HW)
   add sniffer (SW)
-  handle certificated provisioning
+  handle certificate provisioning
   AP configuration
 
 critical bugs
   restart mqtt init when ssl_reset
   led color randomly change after audio playback
-
+  writing to file system takes too long after 700k
 
