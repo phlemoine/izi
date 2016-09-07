@@ -1,16 +1,18 @@
 #!/bin/bash
 test_log=/dev/null
 test_report=test/test_report.txt
+NUM_TC=5
 
 testcase() {
   res=""
   while [ "$res" == "" ]
   do 
-    echo -n "$1 : [y/n] " 
+    echo -n "$1 : [y/n/i] " 
     read -N 1 yn; echo
     case $yn in
       [yY]) res="PASSED";;
       [nN]) res="FAILED";;
+      [iI]) res="inconclusive";;
     esac 
   done
   echo $2 $res >>$test_report
@@ -18,29 +20,40 @@ testcase() {
 
 ###############################
 TC1(){
+echo "Play Tada"
+if [ $# -eq 0 ]; then
 python ../../aws/w2.py esp8266/control tada.wav >>$test_log
 testcase "did you hear tada ?" TC1
+fi
 }
 TC2(){
 echo "check the led cycling thru 3 colors and switching off"
+if [ $# -eq 0 ]; then
 ./test/cecilia.sh 3 >>$test_log
 testcase "did you see the led cycling and turning off?" TC2
+fi
 }
 TC3(){
 echo "listen..."
+if [ $# -eq 0 ]; then
 ./test/download.sh >>$test_log
 testcase "did you hear the message ?" TC3
+fi
 }
 TC4(){
 echo "check IZI log:downloading files for playback"
+if [ $# -eq 0 ]; then
 ./test/load-fs2.sh >>$test_log
 testcase "did all the file downloaded and played properly ?" TC4
+fi
 }
 TC5(){
 echo "Downloading a 200kB file"
+if [ $# -eq 0 ]; then
 cp test/socket.files/200k.txt /var/www/html/sampledir/test.txt
 python ../../aws/w2.py esp8266/control test:file >$test_log
 testcase "check the log and confirm file downloaded succesfully [search for this log: tskdownload: File test.txt download: success (rc=200597)]" TC5
+fi
 }
 
 ###############################
@@ -50,20 +63,46 @@ git log |head -1 >>$test_report
 echo >>$test_log
 date >>$test_log
 ###############################
-if [ $# -eq 1 ]; then
-  TC$1
+if [ $# -eq 0 ]; then
+  echo "Usage: test_all.sh <command>"
+  echo "Commands:"
+  echo "    list, run, #, edit"
+  echo "command : #"
+  echo "    # is TC number to run"
+  echo "command: run"
+  echo "    run all $NUM_TC test cases"
+  echo "command: edit"
+  echo "    open test report for edition"
+  echo
 else
-  for (( i=1 ; i<=5 ; i++ ))
-  do
-    TC$i
-  done
+  case "$1" in
+    "list")
+      echo "list all test cases"
+      for (( i=1 ; i<=$NUM_TC ; i++ )); do
+        echo -n "  TC$i: "
+        TC$i list
+      done
+  ;;
+  [1-9])
+    echo "Run TC$i"
+    TC$1
+  ;;
+  "run")
+    for (( i=1 ; i<=$NUM_TC ; i++ )); do
+      TC$i
+    done
+    ###############################
+    echo "Test Report:"
+    cat $test_report
+    echo -n "Edit Test Report ?"
+    read -N 1 yn; echo
+    if [ "$yn" == "y" ]; then
+      vi $test_report
+    fi
+  ;;
+  "edit")
+      vi $test_report
+  ;;
+  *) echo "invalid command. exiting";;
+  esac
 fi
-###############################
-echo "Test Report:"
-cat $test_report
-echo -n "Edit Test Report ?"
-read -N 1 yn; echo
-if [ "$yn" == "y" ]; then
-  vi $test_report
-fi
-
