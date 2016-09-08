@@ -126,3 +126,39 @@ TC2 PASSED
 
 Wed Sep  7 18:22:45 UTC 2016
 commit 9644445e916e49ed04dc1965eb0e6110a1771a5a
+
+Wed Sep  7 18:25:39 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+
+Wed Sep  7 18:25:45 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+TC5 PASSED
+
+Wed Sep  7 19:59:21 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+
+Wed Sep  7 19:59:37 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+
+Wed Sep  7 19:59:43 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+TC1 PASSED
+
+Wed Sep  7 19:59:56 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+
+Wed Sep  7 20:00:13 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+
+Wed Sep  7 20:00:23 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+
+Wed Sep  7 20:00:29 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+TC3 FAILED : file system is full
+
+
+Wed Sep  7 20:29:06 UTC 2016
+commit c6f67a437580abff6225ed4d91778a1b79f444fc
+TC1 FAILED : suspecting SD mode / hardware init bug
+

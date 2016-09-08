@@ -36,6 +36,7 @@
 #include "haudio.h"
 #include "hfile.h"
 #include "sniffer.h"
+#include "hardware.h"
 
 
 // program const
@@ -43,11 +44,6 @@
 #define MQTT_PUB_TOPIC "esp8266/status"
 #define MQTT_SUB_TOPIC "esp8266/control"
 #define MQTT_PORT 8883
-#define GPIO_RED_LED  0
-#define GPIO_BLUE_LED 2
-#define GPIO_LED GPIO_RED_LED
-#define LED_OFF 1
-#define LED_ON  0
 #define TADA_FILE_NAME "tada.wav"
 
 
@@ -156,20 +152,16 @@ static void topic_received(MessageData *md) {
 
     if (!strncmp(message->payload, "red on", 6)) {
         printf("Turning on red LED\n");
-        gpio_enable(GPIO_RED_LED, GPIO_OUTPUT);
-        gpio_write(GPIO_RED_LED, LED_ON);
+        led_red_on();
     } else if (!strncmp(message->payload, "red off", 7)) {
         printf("Turning off red LED\n");
-        gpio_enable(GPIO_RED_LED, GPIO_OUTPUT);
-        gpio_write(GPIO_RED_LED, LED_OFF);
+        led_red_off();
     } else if (!strncmp(message->payload, "blue on", 7)) {
         printf("Turning on blue LED\n");
-        gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
-        gpio_write(GPIO_BLUE_LED, LED_ON);
+        led_blue_on();
     } else if (!strncmp(message->payload, "blue off", 8)) {
         printf("Turning off blue LED\n");
-        gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
-        gpio_write(GPIO_BLUE_LED, LED_OFF);
+        led_blue_off();
     } else if (!strncmp(message->payload+4, ".wav", 4)) {
         ((char*)message->payload)[8]=0;
         printf("Play %s\n",(char*)message->payload);
@@ -468,12 +460,8 @@ void user_init(void) {
 
     init_audio();
     init_download();
+    init_hardware(IZI_STARTUP);
 
-// hw init
-    gpio_enable(GPIO_RED_LED, GPIO_OUTPUT);
-    gpio_write (GPIO_RED_LED, LED_OFF);
-    //gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
-    //gpio_write (GPIO_BLUE_LED, LED_OFF);
 
 // init tasks
     xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_OTHER, NULL);

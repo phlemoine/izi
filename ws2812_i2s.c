@@ -19,10 +19,10 @@
 #include "ws2812_i2s.h"
 #include "ws2812_i2s/ws2812_i2s.h"
 #include "hizi8266.h"
+#include "hardware.h"
 
 const uint32_t LED_NUMBER = 1;
 
-extern xSemaphoreHandle xSemaphore_i2pins;
 
 
 
@@ -34,12 +34,12 @@ void tskws2812 (void *pvParameters)
     colour.green=(i&0xFF00)>>8;
     colour.blue=i&0xFF;
 
-    if (xSemaphoreTake(xSemaphore_i2pins, portMAX_DELAY) == pdTRUE)
+    if (init_hardware(IZI_LED))
     {
         IDEB printf("red:%x,green:%x,blue:%x\n",colour.red,colour.green,colour.blue);
         ws2812_i2s_init(LED_NUMBER);
         ws2812_i2s_update(&colour);
-        xSemaphoreGive(xSemaphore_i2pins);
+        hardware_release();
     }
 
     vTaskDelete(NULL);

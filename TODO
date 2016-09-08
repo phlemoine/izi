@@ -8,6 +8,7 @@ enhancements
   beat task to format message to publish, mqqt loop to post msg as is
   start loop task after init has exited, not right before exit
   "gradient" feature with 3 color points
+  file download to report data size only, not header+data
 
 annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
@@ -24,4 +25,6 @@ critical bugs
   restart mqtt init when ssl_reset
   led color randomly change after audio playback
   writing to file system takes too long after 700k
+  wifi stack crashes when wifi has never been configured
+
 

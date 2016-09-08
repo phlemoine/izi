@@ -11,7 +11,6 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include <queue.h>
-#include <semphr.h>
 
 #include <espressif/esp_system.h>
 
@@ -26,6 +25,7 @@
 #include "haudio.h"
 #include "hizi8266.h"
 #include "hfile.h"
+#include "hardware.h"
 
 #define DMA_BUFFER_SIZE         2048
 #define MAX_DMA_QUEUE_SIZE          8
@@ -33,7 +33,6 @@
 
 static xQueueHandle playback_queue;
 #define AUDIO_PLAYBACK_QUEUE_SIZE 5
-extern xSemaphoreHandle xSemaphore_i2pins;
 
 // Circular list of descriptors
 static dma_descriptor_t dma_block_list[MAX_DMA_QUEUE_SIZE];
@@ -203,13 +202,13 @@ int playback_wav(char *filename) {
     }
 
     // done with init and finding atual data. start playback
-    if (xSemaphoreTake(xSemaphore_i2pins, portMAX_DELAY) == pdFALSE)
+    if (!init_hardware(IZI_AUDIO))
         return -9999;
 
     if (!init_descriptors_list() ) { 
         IERR printf("%s: error init_descriptors\n",__func__);
         close(fdr);
-        if (xSemaphoreGive(xSemaphore_i2pins) == pdFALSE)
+        if (!hardware_release())
             return -9998;
         return -3;
     } 
@@ -229,7 +228,7 @@ int playback_wav(char *filename) {
     vQueueDelete(dma_queue);
     close(fdr);
 
-    if (xSemaphoreGive(xSemaphore_i2pins) == pdFALSE)
+    if (!hardware_release())
         return -9998;
 
     IDEB printf("underrun counter: dma: %d\n", underrun_counter);

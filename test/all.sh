@@ -57,11 +57,13 @@ fi
 }
 
 ###############################
+timestamp(){
 echo >>$test_report
 date >>$test_report
 git log |head -1 >>$test_report
 echo >>$test_log
 date >>$test_log
+}
 ###############################
 if [ $# -eq 0 ]; then
   echo "Usage: test_all.sh <command>"
@@ -84,10 +86,12 @@ else
       done
   ;;
   [1-9])
+    timestamp
     echo "Run TC$i"
     TC$1
   ;;
   "run")
+    timestamp
     for (( i=1 ; i<=$NUM_TC ; i++ )); do
       TC$i
     done
