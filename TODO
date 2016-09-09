@@ -26,5 +26,6 @@ critical bugs
   led color randomly change after audio playback
   writing to file system takes too long after 700k
   wifi stack crashes when wifi has never been configured
+  sniffer shall set TX2/RX2 open drain when not in use
 
 

@@ -21,7 +21,7 @@
 
 #include "hizi8266.h"
 #include "hfile.h"
-
+#include <esplibs/libmain.h>
 
 // check TCP_WND value
 #ifndef TCP_WND
@@ -148,6 +148,7 @@ int failures=0;
 #define SOCKET_RECV_BUF_SIZE 128
 #endif
         int testmode=(!strncmp(file,TEST_FILE_NAME,8));
+//sdk_system_overclock();
         int fdw = -1;
         static char recv_buf[SOCKET_RECV_BUF_SIZE];
         int wav_header_found=0,i;
@@ -200,6 +201,7 @@ taskYIELD();
 
         close(fdw);
         lwip_close(s);
+//sdk_system_restoreclock();
 
         if ( (r>=0) && (w>0) )
           return rr;

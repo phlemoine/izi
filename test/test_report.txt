@@ -162,3 +162,66 @@ Wed Sep  7 20:29:06 UTC 2016
 commit c6f67a437580abff6225ed4d91778a1b79f444fc
 TC1 FAILED : suspecting SD mode / hardware init bug
 
+
+Fri Sep  9 15:08:17 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+
+Fri Sep  9 15:28:17 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC4 FAILED : write command still running too long , causing Timer Start/Stop Failures despite cpu increase to 160
+not sure the clock was really at 160. new try
+
+
+Fri Sep  9 15:37:58 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC4 FAILED: still failing with overclock/restore clock command surrounding the write operation
+
+
+Fri Sep  9 15:44:29 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC4 FAILED: still failing with overclock/restore surrounging the entire download/write
+
+
+Fri Sep  9 17:07:26 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 FAILED: sniffer probably holds RX2/TX2 in some state that prevents audio to work. must set both open drain when not in use
+
+Fri Sep  9 17:07:39 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 PASSED
+
+Fri Sep  9 17:24:03 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 FAILED: sniffer holds rx2?
+
+Fri Sep  9 17:25:13 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 FAILED: sniffer holds rx2?
+
+Fri Sep  9 17:25:42 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 FAILED: sniffer holds rx2
+
+Fri Sep  9 17:26:04 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 FAILED: sniffer holds rx2
+
+Fri Sep  9 17:44:04 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 FAILED: sniffer holds rx2
+
+Fri Sep  9 17:45:05 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 FAILED: sniffer holds rx2
+
+Fri Sep  9 17:47:27 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 FAILED: sniffer holds rx2
+
+Fri Sep  9 17:47:40 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 FAILED: sniffer holds rx2
+
+Fri Sep  9 18:03:31 UTC 2016
+commit 769ac0743756629f4395b348c6006ebf6d2f02a9
+TC1 PASSED: pretty bqd audio. suspecting RX2 is pulled on nodemcu

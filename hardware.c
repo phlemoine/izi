@@ -18,7 +18,6 @@
 
 extern xSemaphoreHandle xSemaphore_i2pins;
 
-void fake_dma_isr_handler(void){}
 
 
 bool init_hardware(izi_hw_mode_t mode)
@@ -53,10 +52,6 @@ bool init_hardware(izi_hw_mode_t mode)
 
 bool hardware_release()
 {
-    const int sample_rate=16000;
-    i2s_clock_div_t clock_div = i2s_get_clock_div(sample_rate * 2 * 16);
-    i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};
-    i2s_dma_init(fake_dma_isr_handler, clock_div, i2s_pins);
     gpio_enable(GPIO_MAX98357A_SD, GPIO_OUTPUT);
     gpio_write(GPIO_MAX98357A_SD, 0); // shutdown audio amp
 
