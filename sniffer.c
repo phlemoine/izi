@@ -5,7 +5,7 @@
 #include <task.h>
 #include <queue.h>
 #include <semphr.h>
-#include "hizi8266.h"
+#include "izi8266.h"
 #include "hardware.h"
 
 

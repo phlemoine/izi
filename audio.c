@@ -22,9 +22,9 @@
 
 #include "i2s_dma/i2s_dma.h"
 
-#include "haudio.h"
-#include "hizi8266.h"
-#include "hfile.h"
+#include "audio.h"
+#include "izi8266.h"
+#include "file.h"
 #include "hardware.h"
 
 #define DMA_BUFFER_SIZE         2048

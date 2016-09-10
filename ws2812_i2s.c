@@ -18,7 +18,7 @@
 
 #include "ws2812_i2s.h"
 #include "ws2812_i2s/ws2812_i2s.h"
-#include "hizi8266.h"
+#include "izi8266.h"
 #include "hardware.h"
 
 const uint32_t LED_NUMBER = 1;

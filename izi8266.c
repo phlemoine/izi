@@ -31,10 +31,10 @@
 // this must be ahead of any mbedtls header files so the local mbedtls/config.h can be properly referenced
 #include "ssl_connection.h"
 
-#include "hizi8266.h"
+#include "izi8266.h"
 #include "ws2812_i2s.h"
-#include "haudio.h"
-#include "hfile.h"
+#include "audio.h"
+#include "file.h"
 #include "sniffer.h"
 #include "hardware.h"
 

@@ -19,8 +19,8 @@
 #include "lwip/netdb.h"
 #include "lwip/dns.h"
 
-#include "hizi8266.h"
-#include "hfile.h"
+#include "izi8266.h"
+#include "file.h"
 #include <esplibs/libmain.h>
 
 // check TCP_WND value
