@@ -28,4 +28,4 @@ critical bugs
   wifi stack crashes when wifi has never been configured
   sniffer shall set TX2/RX2 open drain when not in use
 
-
+main cannot be programmed if waldo is powered on !

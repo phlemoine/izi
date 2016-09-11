@@ -12,10 +12,10 @@
 
 #define DEBOUNCE 1
 #define GPIO_SNIFFER_TO_MAIN_RTS_SNIF_SIDE 14
-#define GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE 0 // should be 5 - using 0 for tests
+#define GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE 5 // should be 5 - using 0 for tests
 #define GPIO_MAIN_TO_SNIFFER_RTS_SNIF_SIDE 0
 #define GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE 13
-#define GPIO_HANDLER gpio00_interrupt_handler
+#define GPIO_HANDLER gpio05_interrupt_handler
 #define MAX_WAIT_MS 5000 // should be 500
 static xQueueHandle tsqueue;
 int rts_interrupt_mode;
@@ -34,23 +34,25 @@ int get_char_from_sniffer()
   return uart_getc_nowait(0); //use uart 0 to receive
 }
 
-bool buttonIntTask()
+bool IntTask()
 {
-    IDEB printf("%s: Waiting for button press interrupt on gpio %d...\r\n", __func__, 
+    IDEB printf("%s: Waiting for interrupt on gpio %d...\r\n", __func__, 
                  GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE);
 
 #if DEBOUNCE == 1
     uint32_t last = 0;
 #endif
     while(1) {
-        uint32_t button_ts;
-        xQueueReceive(tsqueue, &button_ts, portMAX_DELAY);
-        button_ts *= portTICK_RATE_MS;
+        uint32_t intr_ts;
+        xQueueReceive(tsqueue, &intr_ts, portMAX_DELAY);
+        intr_ts *= portTICK_RATE_MS;
 #if DEBOUNCE == 1
-        if(last < button_ts-200) {
-            last = button_ts;
+        if(last < intr_ts-200) {
+            last = intr_ts;
 #endif
-            IDEB printf("%s: Sniffer RTS received (%d)\n",__func__,rts_interrupt_mode);
+            IDEB printf("%s: Sniffer RTS %s\n", __func__,
+                                                rts_interrupt_mode==GPIO_INTTYPE_EDGE_POS?
+                                                "signal up":"signal down");
             // now wait for complementary edge
             rts_interrupt_mode = rts_interrupt_mode==GPIO_INTTYPE_EDGE_POS?
                                   GPIO_INTTYPE_EDGE_NEG:
@@ -93,13 +95,14 @@ void tsksniffer(void *pvParameters)
     IDEB print_mem_status("");
 
     while (1) {
-        buttonIntTask(); // return when intr received
+        IntTask(); // return when intr received
         init_hardware(IZI_UART); // take sema and init HW pins
 
 //        send_cava();
 	receive_message(MAX_WAIT_MS); // wait for full message to be received or timeout
 
 //wait for GPIO main.5 to go back up
+        IntTask(); // return when intr received
 
 	hardware_release();// give sema
     }

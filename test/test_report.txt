@@ -225,3 +225,28 @@ TC1 FAILED: sniffer holds rx2
 Fri Sep  9 18:03:31 UTC 2016
 commit 769ac0743756629f4395b348c6006ebf6d2f02a9
 TC1 PASSED: pretty bqd audio. suspecting RX2 is pulled on nodemcu
+
+Sat Sep 10 00:14:34 UTC 2016
+commit 1f52f7242a6d6548313c21af0ac943c09c9d046a
+TC1 FAILED system not ready
+
+Sat Sep 10 00:14:51 UTC 2016
+commit 1f52f7242a6d6548313c21af0ac943c09c9d046a
+TC1 PASSED
+
+Sat Sep 10 00:16:16 UTC 2016
+commit 1f52f7242a6d6548313c21af0ac943c09c9d046a
+TC3 FAILED file system full
+
+
+Sat Sep 10 00:19:53 UTC 2016
+commit 1f52f7242a6d6548313c21af0ac943c09c9d046a
+TC3 FAILED file system full
+
+Sat Sep 10 00:20:11 UTC 2016
+commit 1f52f7242a6d6548313c21af0ac943c09c9d046a
+TC3 FAILED file system full
+
+Sat Sep 10 00:25:24 UTC 2016
+commit 1f52f7242a6d6548313c21af0ac943c09c9d046a
+TC3 PASSED
