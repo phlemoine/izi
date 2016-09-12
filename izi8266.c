@@ -56,12 +56,15 @@ static int wifi_alive = 0;
 static int ssl_reset;
 static SSLConnection _ssl_conn;
 static SSLConnection *ssl_conn=&_ssl_conn;
-static xQueueHandle publish_queue;
 MQTTClient client;
 struct Network network;
 uint8_t mqtt_buf[100];
 uint8_t mqtt_readbuf[100];
 MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
+
+#define PUB_QUEUE_SIZE 10
+#define PUB_MSG_MAX_SIZE 50
+xQueueHandle publish_queue;
 
 // semaphore
 // protect i2s pins use for
@@ -112,8 +115,7 @@ void print_mem_status(const char* s){
 
 // MQTT tasks
 static void beat_task(void *pvParameters) {
-    char msg[16];
-    int count = 0;
+    char msg[PUB_MSG_MAX_SIZE];
 
     printf("%s: started -", __func__);
     print_mem_status("");
@@ -128,7 +130,11 @@ static void beat_task(void *pvParameters) {
         IDEB print_mem_status(__func__);
         IDEB print_fs_info(__func__);
 
-        snprintf(msg, sizeof(msg), "%d", count);
+        portTickType task_tick = xTaskGetTickCount();
+        uint32_t free_heap = xPortGetFreeHeapSize();
+        uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
+        snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %u",
+                      task_tick, free_heap, free_stack * 4);
         if (xQueueSend(publish_queue, (void *) msg, 0) == pdFALSE) {
             IERR printf("Publish queue overflow\n");
         }
@@ -266,13 +272,8 @@ void mqtt_task_loop() {
 
         while (wifi_alive && !ssl_reset) {
 
-            char msg[64];
+            char msg[PUB_MSG_MAX_SIZE];
             while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
-                portTickType task_tick = xTaskGetTickCount();
-                uint32_t free_heap = xPortGetFreeHeapSize();
-                uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
-                snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %u",
-                        task_tick, free_heap, free_stack * 4);
                 printf("%s: Publishing: %s\n",__func__, msg);
 
                 MQTTMessage message;
@@ -455,7 +456,7 @@ void user_init(void) {
     }
     print_fs_info(__func__);
 
-    publish_queue = xQueueCreate(3, 16);
+    publish_queue = xQueueCreate(PUB_QUEUE_SIZE, PUB_MSG_MAX_SIZE);
     xSemaphore_i2pins = xSemaphoreCreateMutex();
 
     init_audio();

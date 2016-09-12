@@ -35,13 +35,15 @@ bool init_hardware(izi_hw_mode_t mode)
         hardware_release();
     break;
     case IZI_AUDIO:
-        gpio_enable(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
-        gpio_write(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
-        vTaskDelay(100 / portTICK_RATE_MS);
         // dma and i2s init taken care in audio.c
         PIN_FUNC_SELECT( PERIPHS_IO_MUX_MTDO_U, FUNC_I2SO_BCK);
         PIN_FUNC_SELECT( PERIPHS_IO_MUX_U0RXD_U, FUNC_I2SO_DATA);
         PIN_FUNC_SELECT( PERIPHS_IO_MUX_GPIO2_U, FUNC_I2SO_WS);
+        //gpio_enable(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
+        //gpio_write(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
+        gpio_enable(GPIO_MAX98357A_SD, GPIO_OUTPUT);
+        gpio_write(GPIO_MAX98357A_SD, 1);
+        vTaskDelay(100 / portTICK_RATE_MS);
     break;
     case IZI_LED:
     break;

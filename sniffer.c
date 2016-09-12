@@ -1,6 +1,7 @@
 #include "sniffer.h"
 #include <esp/uart.h>
 #include <stdio.h>
+#include <string.h>
 #include <FreeRTOS.h>
 #include <task.h>
 #include <queue.h>
@@ -16,6 +17,7 @@
 static xQueueHandle tsqueue;
 int rts_interrupt_mode;
 extern xSemaphoreHandle xSemaphore_i2pins;
+extern xQueueHandle publish_queue;
 
 // main sends to sniffer on TX1
 int put_char_to_sniffer()
@@ -60,12 +62,22 @@ bool IntTask()
     return false;
 }
 
+bool process_message(char* buf) {
+    if (!strncmp(buf,"found waldo:",12)) {
+        if (xQueueSend(publish_queue, (void *) buf, 0) == pdFALSE) {
+            IERR printf("Publish queue overflow\n");
+            return false;
+        }
+        return true;
+    }
+    return false;
+}
 
 bool receive_message(int timeout_ms) {
     int retries=0;
     timeout_ms/=100;
 #define MAX_RX_BUF 100
-    char buf[MAX_RX_BUF];
+    char buf[MAX_RX_BUF+1];
     int r=0;
 
     while(1) {
@@ -86,6 +98,9 @@ bool receive_message(int timeout_ms) {
         if (c=='S') { buf[r]=0;break; }
     }
     IDEB printf("%s: Received: %s\n",__func__,buf);
+
+    //process message
+    process_message(buf);
     return true;
 }
 

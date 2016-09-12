@@ -5,7 +5,6 @@ enhancements
   embed commit id from rtos , izi and other repos in binary. also mention is repo is dirty
   look at i2s clock dividers
   use beat_task to monitor wifi and ssl connection
-  beat task to format message to publish, mqqt loop to post msg as is
   start loop task after init has exited, not right before exit
   "gradient" feature with 3 color points
   file download to report data size only, not header+data
@@ -16,16 +15,14 @@ annoying bugs
 
 critical features
   file system cleanup when a new file cannot be downloaded
-  add sniffer (HW)
-  add sniffer (SW)
   handle certificate provisioning
   AP configuration
+  configure proximity level for identifiying waldo
 
 critical bugs
   restart mqtt init when ssl_reset
   led color randomly change after audio playback
   writing to file system takes too long after 700k
   wifi stack crashes when wifi has never been configured
-  sniffer shall set TX2/RX2 open drain when not in use
 
 main cannot be programmed if waldo is powered on !
