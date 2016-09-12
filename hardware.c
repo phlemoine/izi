@@ -11,10 +11,6 @@
 #include "espressif/esp8266/pin_mux_register.h"
 #include "espressif/esp8266/uart_register.h"
 
-#define GPIO_MAX98357A_SD 4
-#define GPIO_RED_LED  0
-#define GPIO_BLUE_LED 2
-#define GPIO_LED GPIO_RED_LED
 #define LED_OFF 1
 #define LED_ON  0
 
@@ -31,6 +27,9 @@ bool init_hardware(izi_hw_mode_t mode)
 
     switch (mode) {
     case IZI_STARTUP:
+        // RTS to waldo
+        gpio_enable(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, GPIO_OUTPUT);
+        gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
         led_red_off();
         led_blue_off();
         hardware_release();
@@ -51,6 +50,10 @@ bool init_hardware(izi_hw_mode_t mode)
         // get UART RX0 and TX1 ready
         PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_U0RXD);
         PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_U1TXD_BK);
+        //set rx fifo trigger to 1
+        WRITE_PERI_REG(UART_CONF1(0),
+                        ((1 & UART_RXFIFO_FULL_THRHD) << UART_RXFIFO_FULL_THRHD_S) |
+                        ((0x10 & UART_TXFIFO_EMPTY_THRHD)<<UART_TXFIFO_EMPTY_THRHD_S));
 
     break;
     case IZI_OFF: default: return false;

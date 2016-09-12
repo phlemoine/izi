@@ -250,3 +250,8 @@ TC3 FAILED file system full
 Sat Sep 10 00:25:24 UTC 2016
 commit 1f52f7242a6d6548313c21af0ac943c09c9d046a
 TC3 PASSED
+
+Mon Sep 12 04:54:47 UTC 2016
+commit f8c409c29328a928d36d8ed024b6884c97a67968
+TC3 FAILED : smeaphore probably taken by sniffer comm that hanged
+

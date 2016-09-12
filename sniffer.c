@@ -11,10 +11,6 @@
 
 
 #define DEBOUNCE 1
-#define GPIO_SNIFFER_TO_MAIN_RTS_SNIF_SIDE 14
-#define GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE 5 // should be 5 - using 0 for tests
-#define GPIO_MAIN_TO_SNIFFER_RTS_SNIF_SIDE 0
-#define GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE 13
 #define GPIO_HANDLER gpio05_interrupt_handler
 #define MAX_WAIT_MS 5000 // should be 500
 static xQueueHandle tsqueue;
@@ -36,7 +32,8 @@ int get_char_from_sniffer()
 
 bool IntTask()
 {
-    IDEB printf("%s: Waiting for interrupt on gpio %d...\r\n", __func__, 
+    IDEB printf("%s: Waiting for %s on gpio %d...\r\n", __func__,
+                 rts_interrupt_mode==GPIO_INTTYPE_EDGE_POS?"signal up":"signal down",
                  GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE);
 
 #if DEBOUNCE == 1
@@ -53,11 +50,7 @@ bool IntTask()
             IDEB printf("%s: Sniffer RTS %s\n", __func__,
                                                 rts_interrupt_mode==GPIO_INTTYPE_EDGE_POS?
                                                 "signal up":"signal down");
-            // now wait for complementary edge
-            rts_interrupt_mode = rts_interrupt_mode==GPIO_INTTYPE_EDGE_POS?
-                                  GPIO_INTTYPE_EDGE_NEG:
-                                  GPIO_INTTYPE_EDGE_POS;
-            gpio_set_interrupt(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, rts_interrupt_mode);
+
 
             return true;
 #if DEBOUNCE == 1
@@ -71,10 +64,16 @@ bool IntTask()
 bool receive_message(int timeout_ms) {
     int retries=0;
     timeout_ms/=100;
+#define MAX_RX_BUF 100
+    char buf[MAX_RX_BUF];
+    int r=0;
+
     while(1) {
         int c = get_char_from_sniffer();
         if (c>0) {
-            IDEB printf("%s: Received: %c ('S' to Stop)\n",__func__,c);
+            IDEB2 printf("%s: Received: %c ('S' to Stop)\n",__func__,c);
+            buf[r++]=c;
+            if (r==MAX_RX_BUF) return false;
             retries=0;
         }
         else {
@@ -84,8 +83,9 @@ bool receive_message(int timeout_ms) {
                 return false;
             }
         }
-        if (c=='S') break;
+        if (c=='S') { buf[r]=0;break; }
     }
+    IDEB printf("%s: Received: %s\n",__func__,buf);
     return true;
 }
 
@@ -94,24 +94,35 @@ void tsksniffer(void *pvParameters)
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
 
+
     while (1) {
         IntTask(); // return when intr received
         init_hardware(IZI_UART); // take sema and init HW pins
+// set main.13/snif.0 to 0 to ack request
+        gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 0);
 
 //        send_cava();
 	receive_message(MAX_WAIT_MS); // wait for full message to be received or timeout
 
 //wait for GPIO main.5 to go back up
-        IntTask(); // return when intr received
+//        IntTask(); // return when intr received
 
+        gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
 	hardware_release();// give sema
     }
 }
-    
+
 void GPIO_HANDLER(void)
 {
     uint32_t now = xTaskGetTickCountFromISR();
     xQueueSendToBackFromISR(tsqueue, &now, NULL);
+/*
+            // now wait for complementary edge
+            rts_interrupt_mode = rts_interrupt_mode==GPIO_INTTYPE_EDGE_NEG?
+                                                     GPIO_INTTYPE_EDGE_POS:
+                                                     GPIO_INTTYPE_EDGE_NEG;
+            gpio_set_interrupt(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, rts_interrupt_mode);
+*/
 }
 
 
@@ -125,5 +136,3 @@ void init_sniffer()
     xTaskCreate(&tsksniffer, (signed char *)"tsksniffer", 200, NULL, PRIO_OTHER, NULL);
 
 }
-  
-
