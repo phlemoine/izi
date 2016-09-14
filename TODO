@@ -8,6 +8,7 @@ enhancements
   start loop task after init has exited, not right before exit
   "gradient" feature with 3 color points
   file download to report data size only, not header+data
+  init sniffer earlier and do not reset publish queue
 
 annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
@@ -17,7 +18,8 @@ critical features
   file system cleanup when a new file cannot be downloaded
   handle certificate provisioning
   AP configuration
-  configure proximity level for identifiying waldo
+  configure proximity level for identifying waldo
+  report version number
 
 critical bugs
   restart mqtt init when ssl_reset

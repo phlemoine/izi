@@ -71,6 +71,9 @@ static inline bool init_descriptors_list()
         dma_block_list[i].eof = 1;
         dma_block_list[i].sub_sof = 0;
         dma_block_list[i].unused = 0;
+        dma_block_list[i].datalen = DMA_BUFFER_SIZE;
+        dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
+        dma_block_list[i].next_link_ptr = &dma_block_list[i+1];
         dma_block_list[i].buf_ptr = pvPortMalloc(DMA_BUFFER_SIZE);
         if (dma_block_list[i].buf_ptr == NULL) {
             if (i<MIN_DMA_QUEUE_SIZE) {
@@ -86,9 +89,6 @@ static inline bool init_descriptors_list()
             IDEB2 print_mem_status("");
         }
         memset(dma_block_list[i].buf_ptr, 0, DMA_BUFFER_SIZE);
-        dma_block_list[i].datalen = DMA_BUFFER_SIZE;
-        dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
-        dma_block_list[i].next_link_ptr = &dma_block_list[i+1];
     }
     IDEB printf("alloc ok %d DMA blocks -",max);
     IDEB print_mem_status("");
@@ -145,10 +145,18 @@ static bool play_data(int fd, int chan)
     {
 #if REUSE_DMA_BUF
         int read_bytes = read(fd, curr_dma_buf, DMA_BUFFER_SIZE/2);
+        IDEB2 printf("read_bytes=%d, buf[10]=%x%x%x%x%x%x%x%x%x%x\n",read_bytes,
+                     curr_dma_buf[0],curr_dma_buf[1],curr_dma_buf[2],curr_dma_buf[3],curr_dma_buf[4],
+                     curr_dma_buf[5],curr_dma_buf[6],curr_dma_buf[7],curr_dma_buf[8],curr_dma_buf[9]);
         if (read_bytes<=0) return false;
         for (int i=DMA_BUFFER_SIZE/2-2; i>=0; i-=2) {
           curr_dma_buf[i*2]  =curr_dma_buf[i];
           curr_dma_buf[i*2+1]=curr_dma_buf[i+1];
+/*
+          curr_dma_buf[i*2+2]=curr_dma_buf[i];
+          curr_dma_buf[i*2+3]=curr_dma_buf[i+1];
+*/
+
           curr_dma_buf[i*2+2]=0;
           curr_dma_buf[i*2+3]=0;
         }
@@ -166,6 +174,9 @@ static bool play_data(int fd, int chan)
         int read_bytes = read(fd, curr_dma_buf, DMA_BUFFER_SIZE);
         if (read_bytes<=0) return false;
     }
+//TODO : see if this can be moved to before calling the function. otherwise , call it only when needed
+    gpio_enable(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
+    gpio_write(GPIO_MAX98357A_SD, 1);
 
     return true;
 }
@@ -180,6 +191,7 @@ int playback_wav(char *filename) {
 
     dumb_wav_header_t wav_header;
     int read_bytes = read(fdr, &wav_header, sizeof(dumb_wav_header_t));
+    IDEB printf("read bytes:%d\n",read_bytes);
     if (read_bytes<=0) {
         printf("%s: cannot read file ! that happened with build option, read is used in lwip and spiffs\n",__func__);
         return read_bytes;
@@ -211,7 +223,7 @@ int playback_wav(char *filename) {
         if (!hardware_release())
             return -9998;
         return -3;
-    } 
+    }
     // init dma and i2s port
     i2s_clock_div_t clock_div = i2s_get_clock_div(wav_header.sample_rate * 2 * 16);
     IDEB printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
@@ -219,11 +231,20 @@ int playback_wav(char *filename) {
     i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
     underrun_counter = 0;
 //sdk_system_update_cpu_freq(160);
+//vTaskSuspendAll (); <-- WDT
+//sdk_system_overclock();
     i2s_dma_start(dma_block_list);
+//gpio_enable(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
+//gpio_write(GPIO_MAX98357A_SD, 1);
     while (play_data(fdr,wav_header.num_channels)) {};
+    // shutdown amp as early as possible
+    gpio_write(GPIO_MAX98357A_SD, 0);
 
     i2s_dma_stop();
+//sdk_system_restoreclock();
 //sdk_system_update_cpu_freq(80);
+//xTaskResumeAll ();
+
     clear_descriptors_list();
     vQueueDelete(dma_queue);
     close(fdr);

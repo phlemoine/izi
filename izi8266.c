@@ -422,7 +422,7 @@ void tskdelayed(void *pvParameters) {
     printf("%s: started -",__func__);
     print_mem_status("");
 
-    int rc;
+    int rc=pdPASS;
 // init tasks
 // group 0
     rc=xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 180, NULL, PRIO_WIFI, NULL);
@@ -437,7 +437,7 @@ void tskdelayed(void *pvParameters) {
     vTaskDelay(20000 / portTICK_RATE_MS);
     print_mem_status(__func__);
     init_sniffer();
-// all done 
+// all done
 // TODO: wait here for mqtt loop to exit ... this will mean it needs a reinit... loop on mqtt init
     printf("%s: exit -", __func__);
     print_mem_status(NULL);
@@ -459,9 +459,9 @@ void user_init(void) {
     publish_queue = xQueueCreate(PUB_QUEUE_SIZE, PUB_MSG_MAX_SIZE);
     xSemaphore_i2pins = xSemaphoreCreateMutex();
 
+    init_hardware(IZI_STARTUP);
     init_audio();
     init_download();
-    init_hardware(IZI_STARTUP);
 
 
 // init tasks

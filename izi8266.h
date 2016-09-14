@@ -7,6 +7,10 @@
 #define IDEB2 if(0)
 #define IERR
 //#define DEBUG_FILE_SYSTEM_SLOW
+//
+#define debug0(fmt, ...) printf("%s" fmt "\n", __func__, ## __VA_ARGS__);
+#define debug1(fmt, ...) printf("%s" fmt "\n", __func__, ## __VA_ARGS__);
+#define debugE(fmt, ...) printf("%s" fmt "\n", __func__, ## __VA_ARGS__);
 
 #define FILE_NAME_SIZE 9
 
