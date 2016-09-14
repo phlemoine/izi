@@ -35,7 +35,7 @@
 #include "ws2812_i2s.h"
 #include "audio.h"
 #include "file.h"
-#include "sniffer.h"
+#include "waldo.h"
 #include "hardware.h"
 
 
