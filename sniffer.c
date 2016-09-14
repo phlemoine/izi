@@ -32,7 +32,7 @@ int get_char_from_sniffer()
   return uart_getc_nowait(0); //use uart 0 to receive
 }
 
-bool IntTask()
+bool intr_task()
 {
     IDEB printf("%s: Waiting for %s on gpio %d...\r\n", __func__,
                  rts_interrupt_mode==GPIO_INTTYPE_EDGE_POS?"signal up":"signal down",
@@ -80,6 +80,8 @@ bool receive_message(int timeout_ms) {
     char buf[MAX_RX_BUF+1];
     int r=0;
 
+    IDEB print_mem_status(__func__);
+
     while(1) {
         int c = get_char_from_sniffer();
         if (c>0) {
@@ -111,7 +113,7 @@ void tsksniffer(void *pvParameters)
 
 
     while (1) {
-        IntTask(); // return when intr received
+        intr_task(); // return when intr received
         init_hardware(IZI_UART); // take sema and init HW pins
 // set main.13/snif.0 to 0 to ack request
         gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 0);
@@ -120,7 +122,7 @@ void tsksniffer(void *pvParameters)
 	receive_message(MAX_WAIT_MS); // wait for full message to be received or timeout
 
 //wait for GPIO main.5 to go back up
-//        IntTask(); // return when intr received
+//        intr_task(); // return when intr received
 
         gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
 	hardware_release();// give sema

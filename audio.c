@@ -153,6 +153,7 @@ static bool play_data(int fd, int chan)
           curr_dma_buf[i*2]  =curr_dma_buf[i];
           curr_dma_buf[i*2+1]=curr_dma_buf[i+1];
 /*
+ * enabling this code makes sound cracking
           curr_dma_buf[i*2+2]=curr_dma_buf[i];
           curr_dma_buf[i*2+3]=curr_dma_buf[i+1];
 */

@@ -22,9 +22,14 @@ critical features
   report version number
 
 critical bugs
-  restart mqtt init when ssl_reset
   led color randomly change after audio playback
   writing to file system takes too long after 700k
   wifi stack crashes when wifi has never been configured
+  looks like waldo opens uart when not allowed, impacting audio
 
 main cannot be programmed if waldo is powered on !
+
+
+new Tests to be added
+  wifi disconnection : use TPLink and power it off
+

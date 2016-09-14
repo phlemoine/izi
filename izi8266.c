@@ -295,6 +295,8 @@ void mqtt_task_loop() {
                 break;
         }
         printf("%s: Connection dropped, request restart\n", __func__);
+        sdk_system_restart();
+
         ssl_destroy(ssl_conn);
         vTaskDelete(NULL);
 }
