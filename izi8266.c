@@ -206,6 +206,9 @@ static void topic_received(MessageData *md) {
         xSemaphoreTake(xSemaphore_i2pins, portMAX_DELAY);
     } else if (!strncmp(message->payload, "test:give", 9)) {
         xSemaphoreGive(xSemaphore_i2pins);
+    } else if (!strncmp(message->payload, "test:call", 9)) {
+        *((char*)message->payload+message->payloadlen)=0;
+        call_waldo(((char*)(message->payload+9)));
     }
 }
 

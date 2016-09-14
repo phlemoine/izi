@@ -43,6 +43,7 @@ bool init_hardware(izi_hw_mode_t mode)
     break;
     case IZI_UART:
         uart_set_baud(0, 115200);
+        uart_set_baud(1, 115200);
         // get UART RX0 and TX1 ready
         PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_U0RXD);
         PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_U1TXD_BK);

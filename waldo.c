@@ -1,3 +1,6 @@
+// TODO: rename snif, sniffer and SNIFFER to waldo
+
+
 #include "waldo.h"
 #include <esp/uart.h>
 #include <stdio.h>
@@ -14,22 +17,73 @@
 #define DEBOUNCE 1
 #define GPIO_HANDLER gpio05_interrupt_handler
 #define MAX_WAIT_MS 5000 // should be 500
+#define MAX_WALDO_CALL_MSG 20
 static xQueueHandle tsqueue;
+static xQueueHandle msg_queue;
 int rts_interrupt_mode;
 extern xSemaphoreHandle xSemaphore_i2pins;
 extern xQueueHandle publish_queue;
 
 // main sends to sniffer on TX1
-int put_char_to_sniffer()
+int put_char_to_sniffer(char data)
 {
 // put onto tx1
-  return 0;
+  return uart_putc_nowait(UART_WALDO_TX_MAIN_SIDE,data);
+}
+
+int send_message(char *data, int len)
+{
+    IDEB printf("%s: Started\n",__func__);
+    for (int i=0; i<len; i++) if (!put_char_to_sniffer(data[i])) return -1;
+    return len; // ben ouais
+}
+
+int call_waldo(char *sz_command)
+{
+    IDEB printf("%s: Started\n",__func__);
+    if (strlen(sz_command) >= MAX_WALDO_CALL_MSG) return -1;
+
+    // open channel (default is no comm since pins are shared with i2s/audio and maybe i2s/led
+    // can we access pins? take sema
+    init_hardware(IZI_UART); // take sema and init HW pins, this ensures we can send multiple messages
+    xQueueSend(msg_queue, sz_command, 0);
+
+    // set main.13/snif.0 to 0 to send request
+    // send request to waldo, response will come thru gpio5 , and then we enter the tsksniffer loop
+    gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 0);
+    hardware_release(); // releasing HW so we unblock the tsksniffer task
+
+    // wait resp thru main.5/waldo.14
+    // intr_task... may not be reentrant, we need to poke the same queue :-(
+    // use semaphore?
+    // maybe not.. tsksniffer will be unblocked when itnr is set... can we check there what mode are we in ?
+    // maybe handle a queue of messages to be posted
+
+    // channel is open, send message
+    // wait ack
+    // close channel
+    return 0;
+}
+
+bool send_pending_messages()
+{
+    IDEB printf("%s: Started\n",__func__);
+    char sz_command[MAX_WALDO_CALL_MSG];
+    int msg_exist = xQueueReceive(msg_queue, sz_command, 0);
+    if (msg_exist == pdFALSE) {
+        IDEB printf("%s: nothing to send\n",__func__);
+        return true; // return true as we have successfully done nothing
+    }
+
+    IDEB printf("%s: sending %s\n",__func__,sz_command);
+    send_message(sz_command,strlen(sz_command));
+    return true;
 }
 
 // main receive from sniffer on RX0
 int get_char_from_sniffer()
 {
-  return uart_getc_nowait(0); //use uart 0 to receive
+  return uart_getc_nowait(UART_WALDO_RX_MAIN_SIDE); //use uart 0 to receive
 }
 
 bool intr_task()
@@ -70,6 +124,10 @@ bool process_message(char* buf) {
         }
         return true;
     }
+
+    if (!strncmp(buf,"ack",3))
+        return true;
+
     return false;
 }
 
@@ -94,6 +152,8 @@ bool receive_message(int timeout_ms) {
             vTaskDelay(100 / portTICK_RATE_MS);
             if (++retries==timeout_ms) {
                 IERR printf("%s: timeout while waiting transmission from sniffer\n",__func__);
+                // clear rx fifo
+                uart_clear_rxfifo(UART_WALDO_RX_MAIN_SIDE);
                 return false;
             }
         }
@@ -118,6 +178,11 @@ void tsksniffer(void *pvParameters)
 // set main.13/snif.0 to 0 to ack request
         gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 0);
 
+// check here if there are messages to send
+// what happens if there are msg to receive and to send simultaneously ?
+// receive will wait
+        send_pending_messages();
+
 //        send_cava();
 	receive_message(MAX_WAIT_MS); // wait for full message to be received or timeout
 
@@ -126,6 +191,8 @@ void tsksniffer(void *pvParameters)
 
         gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
 	hardware_release();// give sema
+
+        IDEB print_mem_status(__func__);
     }
 }
 
@@ -146,10 +213,11 @@ void GPIO_HANDLER(void)
 void init_sniffer()
 {
     tsqueue = xQueueCreate(2, sizeof(uint32_t));
+    msg_queue = xQueueCreate(10, MAX_WALDO_CALL_MSG);
     gpio_enable(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, GPIO_INPUT);
     rts_interrupt_mode=GPIO_INTTYPE_EDGE_NEG;
     gpio_set_interrupt(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, rts_interrupt_mode);
 
-    xTaskCreate(&tsksniffer, (signed char *)"tsksniffer", 200, NULL, PRIO_OTHER, NULL);
+    xTaskCreate(&tsksniffer, (signed char *)"tsksniffer", 180, NULL, PRIO_OTHER, NULL);
 
 }

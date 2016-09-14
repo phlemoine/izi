@@ -13,6 +13,7 @@ enhancements
 annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
     = change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
+  uart messages are not seen by izi before the 4th/5th message
 
 critical features
   file system cleanup when a new file cannot be downloaded
