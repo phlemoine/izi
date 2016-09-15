@@ -29,6 +29,7 @@ bool init_hardware(izi_hw_mode_t mode)
     case IZI_STARTUP:
         // RTS to waldo
         gpio_enable(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, GPIO_OUTPUT);
+        gpio_enable(GPIO_RST_WALDO, GPIO_OUTPUT);
         gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
         led_red_off();
         //led_blue_off();
@@ -40,6 +41,23 @@ bool init_hardware(izi_hw_mode_t mode)
         // audio amp is set right after 1st buffer is ready, and shut off right after playback ends
     break;
     case IZI_LED:
+        gpio_enable(3, GPIO_OUTPUT);
+        gpio_enable(2, GPIO_OUTPUT);
+        gpio_enable(15, GPIO_OUTPUT);
+        PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_I2SO_DATA);
+        PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_I2SO_BCK);
+        PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTDO_U,  FUNC_I2SO_WS);
+/*
+    PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_GPIO3);
+    gpio_enable(3, GPIO_OUT_OPEN_DRAIN);
+    gpio_write(3, 1);
+    PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_GPIO2);
+    gpio_enable(2, GPIO_OUT_OPEN_DRAIN);
+    gpio_write(2, 1);
+    PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTDO_U,  FUNC_GPIO15);
+    gpio_enable(15, GPIO_OUT_OPEN_DRAIN);
+    gpio_write(15, 1);
+*/
     break;
     case IZI_UART:
         uart_set_baud(0, 115200);
@@ -51,6 +69,11 @@ bool init_hardware(izi_hw_mode_t mode)
         WRITE_PERI_REG(UART_CONF1(0),
                         ((1 & UART_RXFIFO_FULL_THRHD) << UART_RXFIFO_FULL_THRHD_S) |
                         ((0x10 & UART_TXFIFO_EMPTY_THRHD)<<UART_TXFIFO_EMPTY_THRHD_S));
+        //clear rx0 and tx1 fifo
+        SET_PERI_REG_MASK  (UART_CONF0(0), UART_RXFIFO_RST);
+        CLEAR_PERI_REG_MASK(UART_CONF0(0), UART_RXFIFO_RST);
+        SET_PERI_REG_MASK  (UART_CONF0(1), UART_TXFIFO_RST);
+        CLEAR_PERI_REG_MASK(UART_CONF0(1), UART_TXFIFO_RST);
 
     break;
     case IZI_OFF: default: return false;
@@ -64,6 +87,17 @@ bool hardware_release()
     gpio_enable(GPIO_MAX98357A_SD, GPIO_OUTPUT);
     gpio_write(GPIO_MAX98357A_SD, 0); // shutdown audio amp
 
+/* setting the i2s pins open drain prevents the led to work afterwards
+    PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_GPIO3);
+    gpio_enable(3, GPIO_OUT_OPEN_DRAIN);
+    gpio_write(3, 1);
+    PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_GPIO2);
+    gpio_enable(2, GPIO_OUT_OPEN_DRAIN);
+    gpio_write(2, 1);
+    PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTDO_U,  FUNC_GPIO15);
+    gpio_enable(15, GPIO_OUT_OPEN_DRAIN);
+    gpio_write(15, 1);
+*/
     return (xSemaphoreGive(xSemaphore_i2pins) == pdTRUE);
 }
 

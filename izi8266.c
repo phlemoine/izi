@@ -120,6 +120,9 @@ static void beat_task(void *pvParameters) {
     printf("%s: started -", __func__);
     print_mem_status("");
 
+    // "register" to the system
+    vTaskDelay(1000 / portTICK_RATE_MS);
+    xQueueSend(publish_queue, "hello", 0);
     while (1) {
         if (!wifi_alive) {
             vTaskDelay(1000 / portTICK_RATE_MS);
@@ -209,6 +212,12 @@ static void topic_received(MessageData *md) {
     } else if (!strncmp(message->payload, "test:call", 9)) {
         *((char*)message->payload+message->payloadlen)=0;
         call_waldo(((char*)(message->payload+9)));
+    } else if (!strncmp(message->payload, "test:rstw", 9)) {
+        // reset waldo before actually waiting for intr
+        gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
+        gpio_write(GPIO_RST_WALDO, 0);
+        vTaskDelay(300 / portTICK_RATE_MS);
+        gpio_write(GPIO_RST_WALDO, 1);
     }
 }
 
@@ -277,7 +286,8 @@ void mqtt_task_loop() {
 
             char msg[PUB_MSG_MAX_SIZE];
             while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
-                printf("%s: Publishing: %s\n",__func__, msg);
+                IDEB print_mem_status(__func__);
+                IDEB printf("%s: Publishing: %s\n",__func__, msg);
 
                 MQTTMessage message;
                 message.payload = msg;

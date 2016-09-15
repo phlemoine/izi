@@ -1,7 +1,7 @@
 #!/bin/bash
 test_log=/dev/null
 test_report=test/test_report.txt
-NUM_TC=5
+NUM_TC=7
 
 testcase() {
   res=""
@@ -53,6 +53,23 @@ if [ $# -eq 0 ]; then
 cp test/socket.files/200k.txt /var/www/html/sampledir/test.txt
 python ../../aws/w2.py esp8266/control test:file >$test_log
 testcase "check the log and confirm file downloaded succesfully [search for this log: tskdownload: File test.txt download: success (rc=200597)]" TC5
+fi
+}
+TC6(){
+echo "Adding a friend"
+if [ $# -eq 0 ]; then
+#add dell tablet in the list of friends
+python ../../aws/w2.py esp8266/control test:calladdfriend989096fd4ed6K99Z
+testcase "check the logs from the server: should show a 'found K'" TC6
+fi
+}
+TC7(){
+echo "Changing friend's rssi level"
+if [ $# -eq 0 ]; then
+#add dell tablet in the list of friends
+python ../../aws/w2.py esp8266/control test:callsetrssir10Z
+python ../../aws/w2.py esp8266/control test:callsetrssiP99Z
+testcase "check the logs from waldo: should show a command... and 'r' should not be that visible'" TC7
 fi
 }
 

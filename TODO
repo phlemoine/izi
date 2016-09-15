@@ -21,12 +21,15 @@ critical features
   AP configuration
   configure proximity level for identifying waldo
   report version number
+  server to send configuration to waldo when device starts
 
 critical bugs
   led color randomly change after audio playback
   writing to file system takes too long after 700k
   wifi stack crashes when wifi has never been configured
   looks like waldo opens uart when not allowed, impacting audio
+  hello message is not sent at startup since published queue is cleared
+  burst of config messages from server are not sent to waldo. only 1st message is sent, others are queued
 
 main cannot be programmed if waldo is powered on !
 

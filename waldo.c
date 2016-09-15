@@ -17,7 +17,7 @@
 #define DEBOUNCE 1
 #define GPIO_HANDLER gpio05_interrupt_handler
 #define MAX_WAIT_MS 5000 // should be 500
-#define MAX_WALDO_CALL_MSG 20
+#define MAX_WALDO_CALL_MSG 30
 static xQueueHandle tsqueue;
 static xQueueHandle msg_queue;
 int rts_interrupt_mode;
@@ -34,15 +34,17 @@ int put_char_to_sniffer(char data)
 int send_message(char *data, int len)
 {
     IDEB printf("%s: Started\n",__func__);
-    for (int i=0; i<len; i++) if (!put_char_to_sniffer(data[i])) return -1;
+    for (int i=0; i<len; i++) if (put_char_to_sniffer(data[i])) return -1;
     return len; // ben ouais
 }
 
 int call_waldo(char *sz_command)
 {
     IDEB printf("%s: Started\n",__func__);
-    if (strlen(sz_command) >= MAX_WALDO_CALL_MSG) return -1;
-
+    if (strlen(sz_command) >= MAX_WALDO_CALL_MSG) {
+        IERR printf("Error: message too long (max=%d)\n",MAX_WALDO_CALL_MSG);
+        return -1;
+    }
     // open channel (default is no comm since pins are shared with i2s/audio and maybe i2s/led
     // can we access pins? take sema
     init_hardware(IZI_UART); // take sema and init HW pins, this ensures we can send multiple messages
@@ -171,6 +173,12 @@ void tsksniffer(void *pvParameters)
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
 
+    // reset waldo before actually waiting for intr
+    gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
+    gpio_write(GPIO_RST_WALDO, 0);
+    vTaskDelay(300 / portTICK_RATE_MS);
+    gpio_write(GPIO_RST_WALDO, 1);
+    xQueueReset(tsqueue);
 
     while (1) {
         intr_task(); // return when intr received

@@ -267,3 +267,23 @@ TC4 FAILED: file system got filled up and crashed
 Wed Sep 14 03:29:36 UTC 2016
 commit e7476174a0cfb57ff1d94f9e2a7d1a09a87a23e0
 TC1 PASSED
+
+Thu Sep 15 01:23:28 UTC 2016
+commit 4050f08713e92c73a6dda8e6ef00437db4f32eb4
+TC6 PASSED
+
+Thu Sep 15 01:24:44 UTC 2016
+commit 4050f08713e92c73a6dda8e6ef00437db4f32eb4
+TC7 FAILED code not implemented
+
+Thu Sep 15 01:33:37 UTC 2016
+commit 4050f08713e92c73a6dda8e6ef00437db4f32eb4
+TC7 PASSED
+
+Thu Sep 15 03:11:57 UTC 2016
+commit 4050f08713e92c73a6dda8e6ef00437db4f32eb4
+TC6 inconclusive
+
+Thu Sep 15 17:42:43 UTC 2016
+commit 4050f08713e92c73a6dda8e6ef00437db4f32eb4
+TC6 PASSED

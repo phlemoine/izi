@@ -192,7 +192,7 @@ int playback_wav(char *filename) {
 
     dumb_wav_header_t wav_header;
     int read_bytes = read(fdr, &wav_header, sizeof(dumb_wav_header_t));
-    IDEB printf("read bytes:%d\n",read_bytes);
+    IDEB2 printf("read bytes:%d\n",read_bytes);
     if (read_bytes<=0) {
         printf("%s: cannot read file ! that happened with build option, read is used in lwip and spiffs\n",__func__);
         return read_bytes;
