@@ -65,15 +65,16 @@ bool init_hardware(izi_hw_mode_t mode)
         // get UART RX0 and TX1 ready
         PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_U0RXD);
         PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_U1TXD_BK);
-        //set rx fifo trigger to 1
-        WRITE_PERI_REG(UART_CONF1(0),
-                        ((1 & UART_RXFIFO_FULL_THRHD) << UART_RXFIFO_FULL_THRHD_S) |
-                        ((0x10 & UART_TXFIFO_EMPTY_THRHD)<<UART_TXFIFO_EMPTY_THRHD_S));
         //clear rx0 and tx1 fifo
         SET_PERI_REG_MASK  (UART_CONF0(0), UART_RXFIFO_RST);
         CLEAR_PERI_REG_MASK(UART_CONF0(0), UART_RXFIFO_RST);
         SET_PERI_REG_MASK  (UART_CONF0(1), UART_TXFIFO_RST);
         CLEAR_PERI_REG_MASK(UART_CONF0(1), UART_TXFIFO_RST);
+        //set rx fifo trigger to 1
+        WRITE_PERI_REG(UART_CONF1(0),
+                        ((1 & UART_RXFIFO_FULL_THRHD) << UART_RXFIFO_FULL_THRHD_S));
+        WRITE_PERI_REG(UART_CONF1(1),
+                        ((30 & UART_TXFIFO_EMPTY_THRHD)<<UART_TXFIFO_EMPTY_THRHD_S));
 
     break;
     case IZI_OFF: default: return false;
@@ -116,4 +117,13 @@ void led_blue_on() {
 void led_blue_off() {
     gpio_enable(GPIO_BLUE_LED, GPIO_OUTPUT);
     gpio_write(GPIO_BLUE_LED, LED_OFF);
+}
+
+void reset_waldo() {
+    gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
+    gpio_write(GPIO_RST_WALDO, 1);
+    vTaskDelay(300 / portTICK_RATE_MS);
+    gpio_write(GPIO_RST_WALDO, 0);
+    vTaskDelay(300 / portTICK_RATE_MS);
+    gpio_write(GPIO_RST_WALDO, 1);
 }

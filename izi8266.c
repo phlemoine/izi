@@ -213,11 +213,7 @@ static void topic_received(MessageData *md) {
         *((char*)message->payload+message->payloadlen)=0;
         call_waldo(((char*)(message->payload+9)));
     } else if (!strncmp(message->payload, "test:rstw", 9)) {
-        // reset waldo before actually waiting for intr
-        gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
-        gpio_write(GPIO_RST_WALDO, 0);
-        vTaskDelay(300 / portTICK_RATE_MS);
-        gpio_write(GPIO_RST_WALDO, 1);
+        reset_waldo();
     }
 }
 

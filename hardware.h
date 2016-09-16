@@ -8,6 +8,7 @@ void led_red_on();
 void led_red_off();
 void led_blue_on();
 void led_blue_off();
+void reset_waldo();
 
 #define GPIO_MAX98357A_SD 4
 #define GPIO_RED_LED  0

@@ -22,6 +22,7 @@ critical features
   configure proximity level for identifying waldo
   report version number
   server to send configuration to waldo when device starts
+  reduce 15s timeout when receiving from waldo
 
 critical bugs
   led color randomly change after audio playback
