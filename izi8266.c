@@ -121,7 +121,6 @@ static void beat_task(void *pvParameters) {
     print_mem_status("");
 
     // "register" to the system
-    vTaskDelay(1000 / portTICK_RATE_MS);
     xQueueSend(publish_queue, "hello", 0);
     while (1) {
         if (!wifi_alive) {
@@ -220,11 +219,8 @@ static void topic_received(MessageData *md) {
 static const char *get_my_id(void) {
     // Use MAC address for Station as unique ID
     static char my_id[13];
-    static bool my_id_done = false;
     int8_t i;
     uint8_t x;
-    if (my_id_done)
-        return my_id;
     if (!sdk_wifi_get_macaddr(STATION_IF, (uint8_t *) my_id))
         return NULL;
     for (i = 5; i >= 0; --i) {
@@ -238,7 +234,6 @@ static const char *get_my_id(void) {
         my_id[i * 2] = x + '0';
     }
     my_id[12] = '\0';
-    my_id_done = true;
     return my_id;
 }
 
@@ -367,8 +362,12 @@ static void mqtt_task_init(void *pvParameters) {
         break;
     }
 
-    ret=xTaskCreate(&mqtt_task_loop, (signed char *)"mqtt_task_loop", 400, NULL, PRIO_MQTT, NULL);
+    ret=xTaskCreate(&mqtt_task_loop, (signed char *)"mqtt_task_loop", 350, NULL, PRIO_MQTT, NULL);
     if (ret!=pdPASS) printf ("failed to start mqtt loop");
+
+    init_sniffer();
+
+    vTaskDelay(1000 / portTICK_RATE_MS);
     ret=xTaskCreate(&beat_task, (int8_t *) "beat_task", 170, NULL, PRIO_BEAT, NULL);
     if (ret!=pdPASS) printf ("failed to start mqtt beat");
 
@@ -447,7 +446,6 @@ void tskdelayed(void *pvParameters) {
 // group 2
     vTaskDelay(20000 / portTICK_RATE_MS);
     print_mem_status(__func__);
-    init_sniffer();
 // all done
 // TODO: wait here for mqtt loop to exit ... this will mean it needs a reinit... loop on mqtt init
     printf("%s: exit -", __func__);

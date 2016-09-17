@@ -1,7 +1,7 @@
 #!/bin/bash
 test_log=/dev/null
 test_report=test/test_report.txt
-NUM_TC=7
+NUM_TC=9
 
 testcase() {
   res=""
@@ -64,12 +64,26 @@ testcase "check the logs from the server: should show a 'found K'" TC6
 fi
 }
 TC7(){
-echo "Changing friend's rssi level"
+echo "Changing friend's rssi level so I and r ping pong"
 if [ $# -eq 0 ]; then
 #add dell tablet in the list of friends
-python ../../aws/w2.py esp8266/control test:callsetrssir10Z
-python ../../aws/w2.py esp8266/control test:callsetrssiP99Z
-testcase "check the logs from waldo: should show a command... and 'r' should not be that visible'" TC7
+python ../../aws/w2.py esp8266/control test:callsetrssir99Z
+python ../../aws/w2.py esp8266/control test:callsetrssiI99Z
+testcase "check the logs from waldo: should show a command... and light should go blue and light blue" TC7
+fi
+}
+TC8(){
+echo "Init waldo with 5 friends"
+if [ $# -eq 0 ]; then
+python ../../aws/w2.py esp8266/status hello
+testcase "check the logs from waldo: should show a series of command" TC8
+fi
+}
+TC9(){
+echo "Reset Waldo"
+if [ $# -eq 0 ]; then
+python ../../aws/w2.py esp8266/control test:rstw
+testcase "check the logs from waldo: should show a reset" TC9
 fi
 }
 

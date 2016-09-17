@@ -42,6 +42,7 @@ void tskws2812 (void *pvParameters)
         hardware_release();
     }
 
+    print_mem_status(__func__);
     vTaskDelete(NULL);
 }
 
@@ -127,7 +128,7 @@ printf("green\n");
     uint32_t colour_i;
     colour_i=colour.red<<16 | colour.green<<8 | colour.blue;
     IDEB2 printf("red:%x,green:%x,blue:%x ==> %x\n",colour.red,colour.green,colour.blue, colour_i);
-    xTaskCreate(&tskws2812, (signed char *)"tskws2812", 512, (void*)colour_i, 2, NULL);
+    xTaskCreate(&tskws2812, (signed char *)"tskws2812", 200, (void*)colour_i, 2, NULL);
     return true;
 }
 
@@ -149,7 +150,7 @@ bool ws2812_control_rgb(unsigned char* c)
   uint32_t colour_i;
   colour_i=r<<16 | g<<8 | b;
   IDEB2 printf("red:%x,green:%x,blue:%x ==> %x\n",r,g,b, colour_i);
-  xTaskCreate(&tskws2812, (signed char *)"tskws2812", 512, (void*)colour_i, 2, NULL);
+  xTaskCreate(&tskws2812, (signed char *)"tskws2812", 200, (void*)colour_i, 2, NULL);
 
   return true;
 }

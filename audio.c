@@ -300,6 +300,6 @@ delete_file(filename);
 }
 void init_audio() {
     playback_queue = xQueueCreate(AUDIO_PLAYBACK_QUEUE_SIZE, FILE_NAME_SIZE);
-    xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 300, NULL, PRIO_PLAYER, NULL);
+    xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 250, NULL, PRIO_PLAYER, NULL);
 }
 

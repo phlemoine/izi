@@ -243,7 +243,7 @@ void init_download() {
 #ifdef DEBUG_FILE_SYSTEM_SLOW
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 560, NULL, PRIO_DOWNLOAD, NULL);
 #else
-    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
+    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 350, NULL, PRIO_DOWNLOAD, NULL);
 #endif
 }
 

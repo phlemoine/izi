@@ -291,3 +291,85 @@ TC6 PASSED
 Fri Sep 16 04:01:45 UTC 2016
 commit 9d4b3f1868d37aee5e7a809f653f22857c9b46cb
 TC2 PASSED
+
+Fri Sep 16 22:03:55 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC9 PASSED
+
+Fri Sep 16 22:04:18 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC8 PASSED
+
+Fri Sep 16 22:13:34 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC7 PASSED
+
+Fri Sep 16 22:14:38 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC7 PASSED
+
+Fri Sep 16 22:22:53 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC7 PASSED
+
+Fri Sep 16 22:51:31 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC7 PASSED
+
+Fri Sep 16 22:53:52 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC7 PASSED
+
+Fri Sep 16 22:55:53 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC8 PASSED
+
+Fri Sep 16 23:02:59 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC8 PASSED
+
+Fri Sep 16 23:03:18 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC7 PASSED
+
+Fri Sep 16 23:08:26 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC9 PASSED
+
+Fri Sep 16 23:09:00 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC8 FAILED : f2 server not started
+
+Fri Sep 16 23:09:15 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC8 PASSED
+
+Fri Sep 16 23:09:57 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC7 PASSED
+
+Fri Sep 16 23:13:01 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC3 inconclusive : yeah , voice was heard but extremely bad quality
+indeed even lucky to hear it since izi is running lowon memory and dma buffer allocation is rare
+
+
+Fri Sep 16 23:40:36 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC9 PASSED
+
+Fri Sep 16 23:41:11 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC9 PASSED
+
+Fri Sep 16 23:41:29 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC8 PASSED
+
+Sat Sep 17 03:21:32 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC8 PASSED
+
+Sat Sep 17 03:42:20 UTC 2016
+commit 29ed6950adbb37f402607a9d3aeb70c81bea3221
+TC7 PASSED

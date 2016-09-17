@@ -31,6 +31,8 @@ critical bugs
   looks like waldo opens uart when not allowed, impacting audio
   hello message is not sent at startup since published queue is cleared
   burst of config messages from server are not sent to waldo. only 1st message is sent, others are queued
+  IZI and waldo go crazy with cava/endS... check either debounce for intr or timeout...
+     for sure timeout on waldo side creates a de-sync
 
 main cannot be programmed if waldo is powered on !
 
