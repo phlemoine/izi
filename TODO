@@ -8,7 +8,7 @@ enhancements
   start loop task after init has exited, not right before exit
   "gradient" feature with 3 color points
   file download to report data size only, not header+data
-  init sniffer earlier and do not reset publish queue
+  do not add friend if already in the list
 
 annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
@@ -29,7 +29,6 @@ critical bugs
   writing to file system takes too long after 700k
   wifi stack crashes when wifi has never been configured
   looks like waldo opens uart when not allowed, impacting audio
-  hello message is not sent at startup since published queue is cleared
   burst of config messages from server are not sent to waldo. only 1st message is sent, others are queued
   IZI and waldo go crazy with cava/endS... check either debounce for intr or timeout...
      for sure timeout on waldo side creates a de-sync
@@ -37,6 +36,9 @@ critical bugs
 main cannot be programmed if waldo is powered on !
 
 
-new Tests to be added
+new Tests to be added/bug fixed:
   wifi disconnection : use TPLink and power it off
-
+  init sniffer earlier and do not reset publish queue
+  hello message is not sent at startup since published queue is cleared
+  reset waldo not reliable: problem with transistor to control led,
+      which is connected to gpio3 since gpio 3 is sensed at boot time

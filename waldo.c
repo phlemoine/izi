@@ -17,9 +17,13 @@
 #define GPIO_HANDLER gpio05_interrupt_handler
 #define MAX_WAIT_MS 15000 // should be 500
 #define MAX_WALDO_CALL_MSG 30
+#define MAX_RX_BUF MAX_WALDO_CALL_MSG
 static xQueueHandle msg_queue;
 extern xSemaphoreHandle xSemaphore_i2pins;
 extern xQueueHandle publish_queue;
+
+xQueueHandle ts_queue;
+#pragma message "remove me"
 
 int call_waldo(char *sz_command)
 {
@@ -100,7 +104,6 @@ bool process_message(char* buf) {
 bool receive_message(int timeout_ms) {
     int retries=0;
     timeout_ms/=100;
-#define MAX_RX_BUF 100
     char buf[MAX_RX_BUF+1];
     int r=0;
 
@@ -111,7 +114,10 @@ bool receive_message(int timeout_ms) {
         if (c>0) {
             IDEB2 printf("%s: Received: %c ('S' to Stop)\n",__func__,c);
             buf[r++]=c;
-            if (r==MAX_RX_BUF) return false;
+            if (r==MAX_RX_BUF) {
+                IERR printf("%s: error: message too long\n",__func__);
+                return false;
+            }
             retries=0;
         }
         else {
@@ -149,8 +155,10 @@ void tskwaldo(void *pvParameters)
 
     while (1) {
         wait_start();
-        IDEB printf("%s: starting rx/tx loop -", __func__);
+        IDEB printf("%s: %d: starting rx/tx loop -", __func__, xTaskGetTickCount());
         IDEB print_mem_status("");
+int ts;
+if (pdTRUE==xQueueReceive(ts_queue,&ts,0)) { printf ("gpio5 intr ts=%d\n",ts);}
         init_hardware(IZI_UART); // take sema and init HW pins
         // are we initiating the request ? then RTS from waldo is high
         // if he is initiating, RTS is low
@@ -177,7 +185,7 @@ void tskwaldo(void *pvParameters)
         gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
 	hardware_release();// give sema
 
-        IDEB printf("%s: ok: closing rx/tx loop -", __func__);
+        IDEB printf("%s: %d: ok: closing rx/tx loop -", __func__, xTaskGetTickCount());
         IDEB print_mem_status("");
     }
 }
@@ -190,6 +198,9 @@ void GPIO_HANDLER(void)
     if ((last_ts>0) && (last_ts-ts < 200)) return; //debounce
     last_ts=ts;
 */
+int ts=xTaskGetTickCountFromISR();
+xQueueSendFromISR(ts_queue, &ts, 0);
+
     char sz_command[MAX_WALDO_CALL_MSG];
     strcpy(sz_command,"cavaZ");
     xQueueSendFromISR(msg_queue, sz_command, 0);
@@ -198,6 +209,8 @@ void GPIO_HANDLER(void)
 
 void init_sniffer()
 {
+
+ts_queue=xQueueCreate(20,sizeof(int));
     msg_queue = xQueueCreate(10, sizeof(char)*MAX_WALDO_CALL_MSG);
     gpio_enable(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, GPIO_INPUT);
     gpio_set_interrupt(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, GPIO_INTTYPE_EDGE_NEG);
