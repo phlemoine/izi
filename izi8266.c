@@ -51,27 +51,22 @@
 /* certs, key, and endpoint */
 extern char *ca_cert, *client_endpoint, *client_cert, *client_key;
 
-static int wifi_alive = 0;
+volatile int wifi_alive = 0;
 // mqtt stack
-static int ssl_reset;
+volatile int ssl_reset;
 static SSLConnection _ssl_conn;
 static SSLConnection *ssl_conn=&_ssl_conn;
 MQTTClient client;
 struct Network network;
-uint8_t mqtt_buf[100];
-uint8_t mqtt_readbuf[100];
+#define MQTT_BUF_SIZE 100
+uint8_t mqtt_buf[MQTT_BUF_SIZE];
+uint8_t mqtt_readbuf[MQTT_BUF_SIZE];
 MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
 
 #define PUB_QUEUE_SIZE 10
 #define PUB_MSG_MAX_SIZE 50
 xQueueHandle publish_queue;
 
-// semaphore
-// protect i2s pins use for
-//   - i2s audio
-//   - rx/tx uart
-//   - ws2812 ??
-xSemaphoreHandle xSemaphore_i2pins;
 
 #define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
 #define HOST_PATH    "/sampledir/"
@@ -83,34 +78,11 @@ void  test_file_task(void* pvParameters)
         vTaskDelay(10000 / portTICK_RATE_MS);
   }
 }
-/*
-void http_get_task(void *pvParameters)
-{
-    int successes = 0, failures = 0;
-    portTickType task_tick,prev_tick;
-    task_tick = xTaskGetTickCount();
-    printf("%s: task starting... reading file %s%s%s\n",__func__,HOST_ADDRESS,HOST_PATH,TEST_FILE_NAME);
-
-    while(1) {
-        int rc = download_file(HOST_ADDRESS,HOST_PATH,TEST_FILE_NAME);
-        prev_tick = task_tick;
-        task_tick = xTaskGetTickCount();
-        printf("... done reading file: received %d bytes in %u\n", rc, task_tick-prev_tick);
-        if (rc<=0)
-            failures++;
-        else
-            successes++;
-        printf("success = %d fail = %d\n", successes, failures);
-        vTaskDelay(10000 / portTICK_RATE_MS);
-    }
-}
-*/
 
 void print_mem_status(const char* s){
-    uint32_t free_heap = xPortGetFreeHeapSize();
-    uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
     IDEB if (s && *s) printf("%s:",s);
-    IDEB printf(" free heap %u, free stack %u\n", free_heap, free_stack * 4);
+    IDEB printf(" free heap %u, free stack %lu\n",
+           xPortGetFreeHeapSize(), 4*uxTaskGetStackHighWaterMark(NULL));
 }
 
 // MQTT tasks
@@ -121,7 +93,7 @@ static void beat_task(void *pvParameters) {
     print_mem_status("");
 
     // "register" to the system
-    xQueueSend(publish_queue, "hello", 0);
+    xQueueSend(publish_queue, "hello", 0);//TODO probably bad... queue may copy max lenght, not sz
     while (1) {
         if (!wifi_alive) {
             vTaskDelay(1000 / portTICK_RATE_MS);
@@ -132,11 +104,9 @@ static void beat_task(void *pvParameters) {
         IDEB print_mem_status(__func__);
         IDEB print_fs_info(__func__);
 
-        portTickType task_tick = xTaskGetTickCount();
-        uint32_t free_heap = xPortGetFreeHeapSize();
-        uint32_t free_stack = uxTaskGetStackHighWaterMark(NULL);
-        snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %u",
-                      task_tick, free_heap, free_stack * 4);
+        snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %lu",
+            xTaskGetTickCount(), xPortGetFreeHeapSize(),
+            4*uxTaskGetStackHighWaterMark(NULL));
         if (xQueueSend(publish_queue, (void *) msg, 0) == pdFALSE) {
             IERR printf("Publish queue overflow\n");
         }
@@ -146,18 +116,18 @@ static void beat_task(void *pvParameters) {
 }
 
 static void topic_received(MessageData *md) {
-    MQTTMessage *message = md->message;
+    MQTTMessage *message = md->message;//TODO save this..use macro
     int i;
 
-    printf("Received: ");
+    IDEB printf("Received: ");
     for (i = 0; i < md->topic->lenstring.len; ++i)
-        printf("%c", md->topic->lenstring.data[i]);
+        IDEB printf("%c", md->topic->lenstring.data[i]);
 
-    printf(" = ");
+    IDEB printf(" = ");
     for (i = 0; i < (int) message->payloadlen; ++i)
-        printf("%c", ((char *) (message->payload))[i]);
-    printf("\n");
-
+        IDEB printf("%c", ((char *) (message->payload))[i]);
+    IDEB printf("\n");
+//add ideb here TODO
     if (!strncmp(message->payload, "red on", 6)) {
         printf("Turning on red LED\n");
         led_red_on();
@@ -175,20 +145,11 @@ static void topic_received(MessageData *md) {
         printf("Play %s\n",(char*)message->payload);
         request_playback(message->payload);
     } else if (!strncmp(message->payload, "test:file", 9)) {
-        if (xTaskCreate(&test_file_task, (signed char *)"test_file_task", 150, NULL, PRIO_OTHER, NULL)
+        if (xTaskCreate(&test_file_task, (signed char *)"test_file_task", 150, NULL, PRIO_TEST, NULL)
             !=pdPASS) printf("Error in creating task");
-/*
-        if (xTaskCreate(&http_get_task, (signed char *)"get_task", 512, NULL, PRIO_GETHTTP, NULL)
-            !=pdPASS) printf("Error in creating task");
-*/
-    } else if (!strncmp(message->payload, "test:rain", 9)) {
-        ws2812_init();
-        ws2812_control(WS2812_RAINBOW);
     } else if (!strncmp(message->payload, "test:rgb", 8)) {
-        ws2812_init();
         ws2812_control_rgb(((unsigned char*)(message->payload+8)));
     } else if (!strncmp(message->payload, "test:col", 8)) {
-        ws2812_init();
         ws2812_control(
           ((char*)message->payload)[8]=='b'?WS2812_BLUE:
           ((char*)message->payload)[8]=='w'?WS2812_WHITE:
@@ -203,22 +164,24 @@ static void topic_received(MessageData *md) {
           ((char*)message->payload)[8]=='c'?WS2812_CORAL:
           ((char*)message->payload)[8]=='d'?WS2812_DARK_ORANGE:
           ((char*)message->payload)[8]=='g'?WS2812_GREEN:WS2812_OFF
+//move this in ws2812 function TODO
         );
     } else if (!strncmp(message->payload, "test:take", 9)) {
-        xSemaphoreTake(xSemaphore_i2pins, portMAX_DELAY);
+        init_hardware(IZI_AUDIO); //for test, huh? audio init does nothing but take sema
     } else if (!strncmp(message->payload, "test:give", 9)) {
-        xSemaphoreGive(xSemaphore_i2pins);
+        init_hardware(IZI_OFF);   //for test, huh?
     } else if (!strncmp(message->payload, "test:call", 9)) {
         *((char*)message->payload+message->payloadlen)=0;
         call_waldo(((char*)(message->payload+9)));
     } else if (!strncmp(message->payload, "test:rstw", 9)) {
         reset_waldo();
+    } else if (!strncmp(message->payload, "test:rsti", 9)) {
+        sdk_system_restart();
     }
 }
 
-static const char *get_my_id(void) {
+static const char *get_my_id(char* my_id) {
     // Use MAC address for Station as unique ID
-    static char my_id[13];
     int8_t i;
     uint8_t x;
     if (!sdk_wifi_get_macaddr(STATION_IF, (uint8_t *) my_id))
@@ -244,7 +207,7 @@ static int mqtt_ssl_read(Network* n, unsigned char* buffer, int len,
             && (r != MBEDTLS_ERR_SSL_WANT_READ
                     && r != MBEDTLS_ERR_SSL_WANT_WRITE
                     && r != MBEDTLS_ERR_SSL_TIMEOUT)) {
-        printf("%s: TLS read error (%d), resetting\n", __func__, r);
+        IERR printf("%s: TLS read error (%d), resetting\n", __func__, r);
         ssl_reset = 1;
     };
     return r;
@@ -256,7 +219,7 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
     if (r <= 0
             && (r != MBEDTLS_ERR_SSL_WANT_READ
                     && r != MBEDTLS_ERR_SSL_WANT_WRITE)) {
-        printf("%s: TLS write error (%d), resetting\n", __func__, r);
+        IERR printf("%s: TLS write error (%d), resetting\n", __func__, r);
         ssl_reset = 1;
     }
     return r;
@@ -265,13 +228,11 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
 
 void mqtt_task_loop() {
 
-    int ret = 0;
-
-    printf("%s: started -", __func__);
-    print_mem_status("");
+    IDEB printf("%s: started -", __func__);
+    IDEB print_mem_status("");
 
         MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
-        xQueueReset(publish_queue);
+        xQueueReset(publish_queue);// why?  TODO
 
         while (wifi_alive && !ssl_reset) {
 
@@ -286,16 +247,14 @@ void mqtt_task_loop() {
                 message.dup = 0;
                 message.qos = QOS1;
                 message.retained = 0;
-                ret = MQTTPublish(&client, MQTT_PUB_TOPIC, &message);
-                if (ret != SUCCESS) {
-                    printf("error while publishing message: %d\n", ret);
+                if (SUCCESS != MQTTPublish(&client, MQTT_PUB_TOPIC, &message)) {
+                    IERR printf("error while publishing MQTT message\n");
                     ssl_reset=1;
                     break;
                 }
             }
 
-            ret = MQTTYield(&client, 1000);
-            if (ret == DISCONNECTED)
+            if (DISCONNECTED == MQTTYield(&client, 1000))
                 break;
         }
         printf("%s: Connection dropped, request restart\n", __func__);
@@ -306,8 +265,8 @@ void mqtt_task_loop() {
 }
 
 static void mqtt_task_init(void *pvParameters) {
-    int ret = 0;
-    char mqtt_client_id[20];
+    int ret = 0;//TODO remove me
+    char mqtt_client_id[20]; //17 should be sufficient TODO
 
     printf("%s: started -", __func__);
     print_mem_status("");
@@ -315,7 +274,8 @@ static void mqtt_task_init(void *pvParameters) {
     memset(&client, 0 , sizeof(MQTTClient));
     memset(mqtt_client_id, 0, sizeof(mqtt_client_id));
     strcpy(mqtt_client_id, "ESP-");
-    strcat(mqtt_client_id, get_my_id());
+    get_my_id(mqtt_client_id+4);
+    IDEB printf("Connecting with MQTT client id = %s\n",mqtt_client_id);
 
     while (1) {
         if (!wifi_alive) {
@@ -333,7 +293,7 @@ static void mqtt_task_init(void *pvParameters) {
         network.mqttread = mqtt_ssl_read;
         network.mqttwrite = mqtt_ssl_write;
 
-        printf("%s: Connecting to MQTT server %s\n", __func__, client_endpoint);
+        IDEB printf("%s: Connecting to MQTT server %s\n", __func__, client_endpoint);
         ret = ssl_connect(ssl_conn, client_endpoint, MQTT_PORT);
 
         if (ret) {
@@ -341,8 +301,8 @@ static void mqtt_task_init(void *pvParameters) {
             ssl_destroy(ssl_conn);
             continue;
         }
-        NewMQTTClient(&client, &network, 5000, mqtt_buf, 100, mqtt_readbuf,
-                100);
+        NewMQTTClient(&client, &network, 5000, mqtt_buf, MQTT_BUF_SIZE,
+                                               mqtt_readbuf, MQTT_BUF_SIZE);
 
         data.willFlag = 0;
         data.MQTTVersion = 4;
@@ -363,16 +323,16 @@ static void mqtt_task_init(void *pvParameters) {
     }
 
     ret=xTaskCreate(&mqtt_task_loop, (signed char *)"mqtt_task_loop", 350, NULL, PRIO_MQTT, NULL);
-    if (ret!=pdPASS) printf ("failed to start mqtt loop");
+    if (ret!=pdPASS) IERR printf ("failed to start mqtt loop");
 
     init_sniffer();
 
     vTaskDelay(1000 / portTICK_RATE_MS);
     ret=xTaskCreate(&beat_task, (int8_t *) "beat_task", 170, NULL, PRIO_BEAT, NULL);
-    if (ret!=pdPASS) printf ("failed to start mqtt beat");
+    if (ret!=pdPASS) IERR printf ("failed to start mqtt beat");
 
-    printf("%s: exit -", __func__);
-    print_mem_status(NULL);
+    IDEB printf("%s: exit -", __func__);
+    IDEB print_mem_status(NULL);
     vTaskDelete(NULL);
 }
 
@@ -413,11 +373,12 @@ static void wifi_task(void *pvParameters) {
             if (wifi_alive == 0) {
                 IDEB printf("WiFi: Connected\n");
                 wifi_alive = 1;
+break;
             }
             vTaskDelay(5000 / portTICK_RATE_MS);
             IDEB print_mem_status(__func__);
         }
-
+break;
         wifi_alive = 0;
         IERR printf("WiFi: disconnected\n");
         vTaskDelay(1000 / portTICK_RATE_MS);
@@ -466,13 +427,13 @@ void user_init(void) {
     print_fs_info(__func__);
 
     publish_queue = xQueueCreate(PUB_QUEUE_SIZE, PUB_MSG_MAX_SIZE);
-    xSemaphore_i2pins = xSemaphoreCreateMutex();
 
     init_hardware(IZI_STARTUP);
     init_audio();
     init_download();
+    init_ws2812();
 
 
 // init tasks
-    xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_OTHER, NULL);
+    xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_LAUNCHER, NULL);
 }

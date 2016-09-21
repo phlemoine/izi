@@ -17,13 +17,22 @@
 #define LED_CONTROL_OFF 1
 
 
-extern xSemaphoreHandle xSemaphore_i2pins;
+// semaphore
+// protect i2s pins use for
+//   - i2s audio
+//   - rx/tx uart
+//   - ws2812
+static xSemaphoreHandle xSemaphore_i2s_pins;
+
 
 
 
 bool init_hardware(izi_hw_mode_t mode)
 {
-    if (xSemaphoreTake(xSemaphore_i2pins, portMAX_DELAY) == pdFALSE)
+    if (!xSemaphore_i2s_pins)
+        xSemaphore_i2s_pins = xSemaphoreCreateMutex();
+
+    if (xSemaphoreTake(xSemaphore_i2s_pins, portMAX_DELAY) == pdFALSE)
         return false;
 
     switch (mode) {
@@ -36,6 +45,7 @@ bool init_hardware(izi_hw_mode_t mode)
         // setup pins for reset waldo
         gpio_enable(GPIO_RST_WALDO, GPIO_OUTPUT);
         gpio_write(GPIO_RST_WALDO, 1);
+        reset_waldo();
         // on board leds
         led_red_off();
         //led_blue_off();
@@ -85,7 +95,7 @@ bool hardware_release()
     gpio_write(GPIO_MAX98357A_SD, 0); // shutdown audio amp
 
     gpio_write(GPIO_LED_CONTROL, LED_CONTROL_OFF); // shutdown led control
-    return (xSemaphoreGive(xSemaphore_i2pins) == pdTRUE);
+    return (xSemaphoreGive(xSemaphore_i2s_pins) == pdTRUE);
 }
 
 void led_red_on() {

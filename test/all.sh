@@ -1,7 +1,7 @@
 #!/bin/bash
 test_log=/dev/null
 test_report=test/test_report.txt
-NUM_TC=9
+NUM_TC=10
 
 testcase() {
   res=""
@@ -56,7 +56,7 @@ testcase "check the log and confirm file downloaded succesfully [search for this
 fi
 }
 TC6(){
-echo "Adding a friend"
+echo "Adding a friend: DELL tablet. No impact on DB"
 if [ $# -eq 0 ]; then
 #add dell tablet in the list of friends
 python ../../aws/w2.py esp8266/control test:calladdfriend989096fd4ed6K99Z
@@ -64,7 +64,7 @@ testcase "check the logs from the server: should show a 'found K'" TC6
 fi
 }
 TC7(){
-echo "Changing friend's rssi level so I and r ping pong"
+echo "Changing friend's rssi level so I and r ping pong. No impact on DB"
 if [ $# -eq 0 ]; then
 #add dell tablet in the list of friends
 python ../../aws/w2.py esp8266/control test:callsetrssir99Z
@@ -84,6 +84,13 @@ echo "Reset Waldo"
 if [ $# -eq 0 ]; then
 python ../../aws/w2.py esp8266/control test:rstw
 testcase "check the logs from waldo: should show a reset" TC9
+fi
+}
+TC10(){
+echo "Reset Izi"
+if [ $# -eq 0 ]; then
+python ../../aws/w2.py esp8266/control test:rsti
+testcase "check the logs from Izi: should show a reset" TC10
 fi
 }
 
@@ -116,7 +123,7 @@ else
         TC$i list
       done
   ;;
-  [1-9])
+  [1-9]*)
     timestamp
     echo "Run TC$i"
     TC$1

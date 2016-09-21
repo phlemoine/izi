@@ -1,19 +1,10 @@
 /**
- * Example of ws2812_i2s library usage.
- *
- * This example shows light that travels in circle with fading tail.
- * As ws2812_i2s library using hardware I2S the output pin is GPIO3 and
- * can not be changed.
- *
- * This sample code is in the public domain.,
  */
 #include "espressif/esp_common.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include <semphr.h>
 
-#include <stdint.h>
-#include <string.h>
 #include <stdlib.h>
 
 #include "ws2812_i2s.h"
@@ -21,43 +12,55 @@
 #include "izi8266.h"
 #include "hardware.h"
 
-const uint32_t LED_NUMBER = 1;
+#define LED_NUMBER 1
+xSemaphoreHandle semaphore_ws2812;
+volatile uint32_t requested_color;
 
-
-
+#ifdef WS2812_DEBUG
+volatile int r=0, e=0;
+#endif
 
 void tskws2812 (void *pvParameters)
 {
-    uint32_t i = (uint32_t)pvParameters;
-    ws2812_pixel_t colour;
-    colour.red=(i&0xFF0000)>>16;
-    colour.green=(i&0xFF00)>>8;
-    colour.blue=i&0xFF;
+    IDEB printf("%s: started -",__func__);
+    IDEB print_mem_status("");
 
-    if (init_hardware(IZI_LED))
-    {
-        IDEB printf("red:%x,green:%x,blue:%x\n",colour.red,colour.green,colour.blue);
-        ws2812_i2s_init(LED_NUMBER);
-        ws2812_i2s_update(&colour);
-        hardware_release();
+    for(;;) {
+        xSemaphoreTake(semaphore_ws2812, portMAX_DELAY);
+        ws2812_pixel_t colour;
+        colour.red  = (requested_color&0xFF0000)>>16;
+        colour.green= (requested_color&0xFF00)>>8;
+        colour.blue =  requested_color&0xFF;
+
+        if (init_hardware(IZI_LED))
+        {
+            IDEB printf("red:%x,green:%x,blue:%x\n",colour.red,colour.green,colour.blue);
+            ws2812_i2s_init(LED_NUMBER);
+            ws2812_i2s_update(&colour);
+            hardware_release();
+        }
+
+#ifdef WS2812_DEBUG
+        IDEB printf ("%s: requests: %d, executed: %d <------------------------------------\n",
+                     __func__,r,++e);
+#endif
+        IDEB print_mem_status(__func__);
     }
-
-    print_mem_status(__func__);
+    IERR printf("%s: ERROR: UNEXPECTED TERMINATION",__func__);
     vTaskDelete(NULL);
 }
 
 bool ws2812_control(ws2812_commands_t command)
 {
     ws2812_pixel_t colour = {0, 0, 0};
+//redundant? TODO
     colour.red=0;
     colour.green=0;
     colour.blue=0;
 
+//TODO add table and lookup
     switch (command)
     {
-    case WS2812_RAINBOW:
-        return false;
-        break;
     case WS2812_EMERALD:
       colour.red=85;
       colour.blue=120;
@@ -74,31 +77,25 @@ bool ws2812_control(ws2812_commands_t command)
       colour.green=208;
       break;
     case WS2812_PURPLE: 
-printf("purple\n");
       colour.blue=0xff;
       colour.red=0xff;
       break;
     case WS2812_BLUE: 
-printf("blue\n");
       colour.blue=0xFF;
       break;
     case WS2812_RED:
-printf("red\n");
       colour.red=0xFF;
       break;
     case WS2812_YELLOW:
-printf("yellow\n");
       colour.green=0xff;
       colour.red=0xff;
       break;
     case WS2812_WHITE:
-printf("white\n");
       colour.blue=0xff;
       colour.red=0xff;
       colour.green=0xff;
       break;
     case WS2812_GREEN:
-printf("green\n");
       colour.green=0xff;
       break;
     case WS2812_ORANGE:
@@ -125,10 +122,13 @@ printf("green\n");
     break;
     }
 
-    uint32_t colour_i;
-    colour_i=colour.red<<16 | colour.green<<8 | colour.blue;
-    IDEB2 printf("red:%x,green:%x,blue:%x ==> %x\n",colour.red,colour.green,colour.blue, colour_i);
-    xTaskCreate(&tskws2812, (signed char *)"tskws2812", 200, (void*)colour_i, 2, NULL);
+    requested_color = colour.red<<16 | colour.green<<8 | colour.blue;
+    // notify task
+#ifdef WS2812_DEBUG
+    IDEB printf ("%s: requests: %d, executed: %d <------------------------------------\n",
+                 __func__,++r,e);
+#endif
+    xSemaphoreGive(semaphore_ws2812);
     return true;
 }
 
@@ -139,7 +139,7 @@ bool ws2812_control_rgb(unsigned char* c)
   // 9 39
   // a 61 A 41
   // f 66 F 46
-  unsigned int r,g,b;
+  uint32_t r,g,b;
   r =(c[2]>0x40?(c[2]&0x0F)+9:c[2]&0x0F)<<4;
   r|=(c[3]>0x40?(c[3]&0x0F)+9:c[3]&0x0F);
   g =(c[4]>0x40?(c[4]&0x0F)+9:c[4]&0x0F)<<4;
@@ -147,19 +147,21 @@ bool ws2812_control_rgb(unsigned char* c)
   b =(c[6]>0x40?(c[6]&0x0F)+9:c[6]&0x0F)<<4;
   b|=(c[7]>0x40?(c[7]&0x0F)+9:c[7]&0x0F);
 
-  uint32_t colour_i;
-  colour_i=r<<16 | g<<8 | b;
-  IDEB2 printf("red:%x,green:%x,blue:%x ==> %x\n",r,g,b, colour_i);
-  xTaskCreate(&tskws2812, (signed char *)"tskws2812", 200, (void*)colour_i, 2, NULL);
+  requested_color = r<<16 | g<<8 | b;
+  // notify task
+#ifdef WS2812_DEBUG
+  IDEB printf ("%s: requests: %d, executed: %d <------------------------------------\n",
+               __func__,++r,e);
+#endif
+  xSemaphoreGive(semaphore_ws2812);
 
   return true;
 }
 
 
-void ws2812_init(void)
+void init_ws2812(void)
 {
-
-    // Configure the GPIO
-  //  ws2812_i2s_init(LED_NUMBER);
-
+    vSemaphoreCreateBinary(semaphore_ws2812);
+    // launch task
+    xTaskCreate(&tskws2812, (signed char *)"tskws2812", 140, NULL, PRIO_WS2812, NULL);
 }

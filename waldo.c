@@ -11,6 +11,7 @@
 #include <semphr.h>
 #include "izi8266.h"
 #include "hardware.h"
+#include "mqtt_izi.h"
 
 
 
@@ -19,8 +20,6 @@
 #define MAX_WALDO_CALL_MSG 30
 #define MAX_RX_BUF MAX_WALDO_CALL_MSG
 static xQueueHandle msg_queue;
-extern xSemaphoreHandle xSemaphore_i2pins;
-extern xQueueHandle publish_queue;
 
 xQueueHandle ts_queue;
 #pragma message "remove me"
@@ -86,8 +85,7 @@ int get_char_from_sniffer()
 
 bool process_message(char* buf) {
     if (!strncmp(buf,"found waldo:",12)) {
-        if (xQueueSend(publish_queue, (void *) buf, 0) == pdFALSE) {
-            IERR printf("Publish queue overflow\n");
+        if (!mqtt_publish(buf) ) {
             return false;
         }
     } else if (!strncmp(buf,"ack",3)) {
@@ -141,7 +139,16 @@ void wait_start()
 {
     IDEB printf("%s: started\n", __func__);
     char sz_command[MAX_WALDO_CALL_MSG];
-    xQueuePeek(msg_queue, sz_command, portMAX_DELAY);
+    while (1) {
+        xQueuePeek(msg_queue, sz_command, portMAX_DELAY);
+        //looks like we have false starts (spurious intr??)
+        // this would be a case where we have a cava queued and RTS is not down
+        if ((1 == gpio_read(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE)) && *sz_command=='c') {
+            IERR printf("%s: BINGO\n",__func__);
+            xQueueReceive(msg_queue,sz_command,0);
+        }
+        else break;
+    }
 }
 
 void tskwaldo(void *pvParameters)
@@ -157,24 +164,27 @@ void tskwaldo(void *pvParameters)
         wait_start();
         IDEB printf("%s: %d: starting rx/tx loop -", __func__, xTaskGetTickCount());
         IDEB print_mem_status("");
-int ts;
+int ts;//TODO : surround with #compile/debug
 if (pdTRUE==xQueueReceive(ts_queue,&ts,0)) { printf ("gpio5 intr ts=%d\n",ts);}
         init_hardware(IZI_UART); // take sema and init HW pins
         // are we initiating the request ? then RTS from waldo is high
         // if he is initiating, RTS is low
-        // if he is initiating, he needs time t set uart after we ack... lets do that
+        // if he is initiating, he needs time to set uart after we ack... lets do that
         if (0 == gpio_read(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE)) {
+            // set main.13/snif.0 to 0 to ack request
             gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 0);
             vTaskDelay(1500 / portTICK_RATE_MS);
         } else {
-            // set main.13/snif.0 to 0 to initiate or ack request
+            // set main.13/snif.0 to 0 to initiate request
             gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 0);
 
             //gpio XX should be 0 already if waldo has initiated the request
             // or we shall wait for it to be 0, indicating it is ready
-            int wait=25; // seen few times ack taking 2x10+2!
-            while (gpio_read(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE) && --wait) vTaskDelay(50 / portTICK_RATE_MS);
+            int wait=50; // seen few times ack taking 2x10+2!
+            while (gpio_read(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE) && --wait)
+                vTaskDelay(50 / portTICK_RATE_MS); //TODO : replace with intr and sema
             printf("wait left: %d\n",wait);
+            //TODO: handle wait==0
         }
 
         // check here if there are messages to send
@@ -184,15 +194,16 @@ if (pdTRUE==xQueueReceive(ts_queue,&ts,0)) { printf ("gpio5 intr ts=%d\n",ts);}
 
         gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
 	hardware_release();// give sema
-
         IDEB printf("%s: %d: ok: closing rx/tx loop -", __func__, xTaskGetTickCount());
         IDEB print_mem_status("");
+//taskYIELD();
+vTaskDelay(50 / portTICK_RATE_MS);
     }
 }
 
 void GPIO_HANDLER(void)
 {
-/*
+/*TODO : debounce
     static int last_ts=0;
     int ts=xTaskGetTickCountFromISR();
     if ((last_ts>0) && (last_ts-ts < 200)) return; //debounce
@@ -215,6 +226,6 @@ ts_queue=xQueueCreate(20,sizeof(int));
     gpio_enable(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, GPIO_INPUT);
     gpio_set_interrupt(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, GPIO_INTTYPE_EDGE_NEG);
 
-    xTaskCreate(&tskwaldo, (signed char *)"tskwaldo", 220, NULL, PRIO_OTHER, NULL);
+    xTaskCreate(&tskwaldo, (signed char *)"tskwaldo", 220, NULL, PRIO_WALDO, NULL);
 
 }

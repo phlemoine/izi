@@ -63,7 +63,7 @@ void clear_descriptors_list()
 
 static inline bool init_descriptors_list()
 {
-    print_mem_status(__func__);
+    IDEB print_mem_status(__func__);
 
     int max=MAX_DMA_QUEUE_SIZE;
     for (int i = 0; i < max; i++) {
@@ -247,7 +247,7 @@ int playback_wav(char *filename) {
 //xTaskResumeAll ();
 
     clear_descriptors_list();
-    vQueueDelete(dma_queue);
+    vQueueDelete(dma_queue);// shouldnt we keep the queue at all time TODO
     close(fdr);
 
     if (!hardware_release())
@@ -288,7 +288,6 @@ void tskplaywav(void *pvParameters) {
         IDEB printf("%s: play %s\n",__func__,filename);
         playback_wav(filename);
 #ifdef DEBUG_FILE_SYSTEM_SLOW
-extern int delete_file(char*);
 delete_file(filename);
 #endif
 
@@ -302,4 +301,3 @@ void init_audio() {
     playback_queue = xQueueCreate(AUDIO_PLAYBACK_QUEUE_SIZE, FILE_NAME_SIZE);
     xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 250, NULL, PRIO_PLAYER, NULL);
 }
-

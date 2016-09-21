@@ -1,40 +1,37 @@
 enhancements
   report on mem usage and spiffs usage from beat task for all tasks
   add a command to format spiffs
-  handle color change in queue
   embed commit id from rtos , izi and other repos in binary. also mention is repo is dirty
-  look at i2s clock dividers
   use beat_task to monitor wifi and ssl connection
   start loop task after init has exited, not right before exit
   "gradient" feature with 3 color points
   file download to report data size only, not header+data
-  do not add friend if already in the list
+  log server activity into a dedicatd log, not in shell
 
 annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
     = change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
-  uart messages are not seen by izi before the 4th/5th message
 
 critical features
   file system cleanup when a new file cannot be downloaded
   handle certificate provisioning
   AP configuration
-  configure proximity level for identifying waldo
   report version number
-  server to send configuration to waldo when device starts
   reduce 15s timeout when receiving from waldo
+  OTA
 
 critical bugs
+  audio quality is real crap
+      looks like waldo opens uart when not allowed, impacting audio
+      look at i2s clock dividers
   led color randomly change after audio playback
   writing to file system takes too long after 700k
   wifi stack crashes when wifi has never been configured
-  looks like waldo opens uart when not allowed, impacting audio
-  burst of config messages from server are not sent to waldo. only 1st message is sent, others are queued
   IZI and waldo go crazy with cava/endS... check either debounce for intr or timeout...
      for sure timeout on waldo side creates a de-sync
-
-main cannot be programmed if waldo is powered on !
-
+  waldo may reboot on its own and lose config... maybe he is the one that should send a hello
+  main cannot be programmed if waldo is powered on !
+     what about booting waldo and setting rx/tx open drain?
 
 new Tests to be added/bug fixed:
   wifi disconnection : use TPLink and power it off
@@ -42,3 +39,20 @@ new Tests to be added/bug fixed:
   hello message is not sent at startup since published queue is cleared
   reset waldo not reliable: problem with transistor to control led,
       which is connected to gpio3 since gpio 3 is sensed at boot time
+  burst of config messages from server are not sent to waldo.
+       only 1st message is sent, others are queued
+  configure proximity level for identifying waldo
+  server to send configuration to waldo when device starts
+  uart messages are not seen by izi before the 4th/5th message
+  do not add friend if already in the list
+  handle color change in queue: TC2
+
+memory optimization
+  MQTT:
+      #define MAX_MESSAGE_HANDLERS 5
+          in MQTTClient.h
+          reduce to 2 or 3
+      buffers passed to NewMQTTClient API from izi8266.c (100)
+  queues:
+      #define PUB_QUEUE_SIZE 10
+      #define PUB_MSG_MAX_SIZE 50 <-- can prob reduce

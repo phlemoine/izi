@@ -39,8 +39,8 @@
 #define WEB_PORT "80"
 #define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
 #define HOST_PATH    "/sampledir/"
-#define TEST_FILE_NAME    "test.txt"
-
+#define TEST_FILE_NAME    "test.txt" // <-- update next line too
+#define TEST_FILE_NAME_LEN 8 //  <-- update me if you update above
 
 static xQueueHandle download_queue;
 #define FILE_DOWNLOAD_QUEUE_SIZE  5
@@ -56,6 +56,22 @@ bool file_exist(char* filename)
   if (f<0) return false;
   close(f);
   return true;
+}
+
+int delete_file(char *f)
+{
+  extern spiffs fs;
+  return SPIFFS_remove(&fs, f);
+}
+
+void print_fs_info(const char *s)
+{
+  u32_t total,used;
+  extern spiffs fs;
+
+  SPIFFS_info(&fs, &total, &used);
+  IDEB if (s) printf("%s: ",s);
+  IDEB printf("file system: total:%d, used:%d\n",total,used);
 }
 
 //download file
@@ -147,7 +163,7 @@ int failures=0;
 #else
 #define SOCKET_RECV_BUF_SIZE 128
 #endif
-        int testmode=(!strncmp(file,TEST_FILE_NAME,8));
+        int testmode=(!strncmp(file,TEST_FILE_NAME,TEST_FILE_NAME_LEN));
 //sdk_system_overclock();
         int fdw = -1;
         static char recv_buf[SOCKET_RECV_BUF_SIZE];
@@ -210,7 +226,7 @@ taskYIELD();
 }
 void tskdownload(void* pvParameters) {
   IDEB printf("%s: started -",__func__);
-  print_mem_status("");
+  IDEB print_mem_status("");
 
   download_queue_item_t item;
   int rc=0;
@@ -232,27 +248,11 @@ void tskdownload(void* pvParameters) {
   vTaskDelete(NULL);
 }
 
-int delete_file(char *f)
-{
-  extern spiffs fs;
-  return SPIFFS_remove(&fs, f);
-}
-
 void init_download() {
     download_queue = xQueueCreate(FILE_DOWNLOAD_QUEUE_SIZE, sizeof(download_queue_item_t));
 #ifdef DEBUG_FILE_SYSTEM_SLOW
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 560, NULL, PRIO_DOWNLOAD, NULL);
 #else
-    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 350, NULL, PRIO_DOWNLOAD, NULL);
+    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
 #endif
-}
-
-void print_fs_info(const char *s)
-{
-  u32_t total,used;
-  extern spiffs fs;
-
-  SPIFFS_info(&fs, &total, &used);
-  IDEB if (s) printf("%s: ",s);
-  IDEB printf("file system: total:%d, used:%d\n",total,used);
 }
