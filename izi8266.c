@@ -17,6 +17,9 @@
 #include <espressif/esp_wifi.h>
 #include <espressif/esp_sta.h>
 
+#include <paho_mqtt_c/MQTTESP8266.h>
+#include <paho_mqtt_c/MQTTClient.h>
+
 #include "fcntl.h"
 #include "unistd.h"
 
@@ -25,52 +28,26 @@
 
 #include "i2s_dma/i2s_dma.h"
 
-#include <paho_mqtt_c/MQTTESP8266.h>
-#include <paho_mqtt_c/MQTTClient.h>
-
-// this must be ahead of any mbedtls header files so the local mbedtls/config.h can be properly referenced
-#include "ssl_connection.h"
-
 #include "izi8266.h"
 #include "ws2812_i2s.h"
 #include "audio.h"
 #include "file.h"
 #include "waldo.h"
 #include "hardware.h"
+#include "mqtt_izi.h"
 
 
 // program const
 
-#define MQTT_PUB_TOPIC "esp8266/status"
-#define MQTT_SUB_TOPIC "esp8266/control"
-#define MQTT_PORT 8883
 #define TADA_FILE_NAME "tada.wav"
 
 
 
-/* certs, key, and endpoint */
-extern char *ca_cert, *client_endpoint, *client_cert, *client_key;
 
 volatile int wifi_alive = 0;
-// mqtt stack
-volatile int ssl_reset;
-static SSLConnection _ssl_conn;
-static SSLConnection *ssl_conn=&_ssl_conn;
-MQTTClient client;
-struct Network network;
-#define MQTT_BUF_SIZE 100
-uint8_t mqtt_buf[MQTT_BUF_SIZE];
-uint8_t mqtt_readbuf[MQTT_BUF_SIZE];
-MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
+extern xQueueHandle publish_queue;
+extern void mqtt_task_init(void *pvParameters);
 
-#define PUB_QUEUE_SIZE 10
-#define PUB_MSG_MAX_SIZE 50
-xQueueHandle publish_queue;
-
-
-#define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
-#define HOST_PATH    "/sampledir/"
-#define TEST_FILE_NAME    "test.txt"
 void  test_file_task(void* pvParameters)
 {
   while ( 1 ) {
@@ -86,7 +63,7 @@ void print_mem_status(const char* s){
 }
 
 // MQTT tasks
-static void beat_task(void *pvParameters) {
+void beat_task(void *pvParameters) {
     char msg[PUB_MSG_MAX_SIZE];
 
     printf("%s: started -", __func__);
@@ -115,7 +92,7 @@ static void beat_task(void *pvParameters) {
     }
 }
 
-static void topic_received(MessageData *md) {
+void topic_received(MessageData *md) {
     MQTTMessage *message = md->message;//TODO save this..use macro
     int i;
 
@@ -177,163 +154,13 @@ static void topic_received(MessageData *md) {
         reset_waldo();
     } else if (!strncmp(message->payload, "test:rsti", 9)) {
         sdk_system_restart();
+    } else if (!strncmp(message->payload, "test:form", 9)) {
+        format_fs();
+    } else if (!strncmp(message->payload, "test:ldon", 9)) {
+        hardware_led_ctrl_on();
+    } else if (!strncmp(message->payload, "test:ldof", 9)) {
+        hardware_led_ctrl_off();
     }
-}
-
-static const char *get_my_id(char* my_id) {
-    // Use MAC address for Station as unique ID
-    int8_t i;
-    uint8_t x;
-    if (!sdk_wifi_get_macaddr(STATION_IF, (uint8_t *) my_id))
-        return NULL;
-    for (i = 5; i >= 0; --i) {
-        x = my_id[i] & 0x0F;
-        if (x > 9)
-            x += 7;
-        my_id[i * 2 + 1] = x + '0';
-        x = my_id[i] >> 4;
-        if (x > 9)
-            x += 7;
-        my_id[i * 2] = x + '0';
-    }
-    my_id[12] = '\0';
-    return my_id;
-}
-
-static int mqtt_ssl_read(Network* n, unsigned char* buffer, int len,
-        int timeout_ms) {
-    int r = ssl_read(ssl_conn, buffer, len, timeout_ms);
-    if (r <= 0
-            && (r != MBEDTLS_ERR_SSL_WANT_READ
-                    && r != MBEDTLS_ERR_SSL_WANT_WRITE
-                    && r != MBEDTLS_ERR_SSL_TIMEOUT)) {
-        IERR printf("%s: TLS read error (%d), resetting\n", __func__, r);
-        ssl_reset = 1;
-    };
-    return r;
-}
-
-static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
-        int timeout_ms) {
-    int r = ssl_write(ssl_conn, buffer, len, timeout_ms);
-    if (r <= 0
-            && (r != MBEDTLS_ERR_SSL_WANT_READ
-                    && r != MBEDTLS_ERR_SSL_WANT_WRITE)) {
-        IERR printf("%s: TLS write error (%d), resetting\n", __func__, r);
-        ssl_reset = 1;
-    }
-    return r;
-}
-
-
-void mqtt_task_loop() {
-
-    IDEB printf("%s: started -", __func__);
-    IDEB print_mem_status("");
-
-        MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
-        xQueueReset(publish_queue);// why?  TODO
-
-        while (wifi_alive && !ssl_reset) {
-
-            char msg[PUB_MSG_MAX_SIZE];
-            while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
-                IDEB print_mem_status(__func__);
-                IDEB printf("%s: Publishing: %s\n",__func__, msg);
-
-                MQTTMessage message;
-                message.payload = msg;
-                message.payloadlen = strlen(msg);
-                message.dup = 0;
-                message.qos = QOS1;
-                message.retained = 0;
-                if (SUCCESS != MQTTPublish(&client, MQTT_PUB_TOPIC, &message)) {
-                    IERR printf("error while publishing MQTT message\n");
-                    ssl_reset=1;
-                    break;
-                }
-            }
-
-            if (DISCONNECTED == MQTTYield(&client, 1000))
-                break;
-        }
-        printf("%s: Connection dropped, request restart\n", __func__);
-        sdk_system_restart();
-
-        ssl_destroy(ssl_conn);
-        vTaskDelete(NULL);
-}
-
-static void mqtt_task_init(void *pvParameters) {
-    int ret = 0;//TODO remove me
-    char mqtt_client_id[20]; //17 should be sufficient TODO
-
-    printf("%s: started -", __func__);
-    print_mem_status("");
-
-    memset(&client, 0 , sizeof(MQTTClient));
-    memset(mqtt_client_id, 0, sizeof(mqtt_client_id));
-    strcpy(mqtt_client_id, "ESP-");
-    get_my_id(mqtt_client_id+4);
-    IDEB printf("Connecting with MQTT client id = %s\n",mqtt_client_id);
-
-    while (1) {
-        if (!wifi_alive) {
-            vTaskDelay(1000 / portTICK_RATE_MS);
-            continue;
-        }
-
-        ssl_reset = 0;
-        ssl_init(ssl_conn);
-        ssl_conn->ca_cert_str = ca_cert;
-        ssl_conn->client_cert_str = client_cert;
-        ssl_conn->client_key_str = client_key;
-
-        NewNetwork(&network);
-        network.mqttread = mqtt_ssl_read;
-        network.mqttwrite = mqtt_ssl_write;
-
-        IDEB printf("%s: Connecting to MQTT server %s\n", __func__, client_endpoint);
-        ret = ssl_connect(ssl_conn, client_endpoint, MQTT_PORT);
-
-        if (ret) {
-            IERR printf("error connecting to MQTT server: %d\n", ret);
-            ssl_destroy(ssl_conn);
-            continue;
-        }
-        NewMQTTClient(&client, &network, 5000, mqtt_buf, MQTT_BUF_SIZE,
-                                               mqtt_readbuf, MQTT_BUF_SIZE);
-
-        data.willFlag = 0;
-        data.MQTTVersion = 4;
-        data.cleansession = 1;
-        data.clientID.cstring = mqtt_client_id;
-        data.username.cstring = NULL;
-        data.password.cstring = NULL;
-        data.keepAliveInterval = 1000;
-        printf("Send MQTT connect ...\n");
-        ret = MQTTConnect(&client, &data);
-        if (ret) {
-            printf("error sending MQTT connect: %d\n", ret);
-            ssl_destroy(ssl_conn);
-            continue;
-        }
-        IDEB printf("MQTT: Connected\n");
-        break;
-    }
-
-    ret=xTaskCreate(&mqtt_task_loop, (signed char *)"mqtt_task_loop", 350, NULL, PRIO_MQTT, NULL);
-    if (ret!=pdPASS) IERR printf ("failed to start mqtt loop");
-
-    init_sniffer();
-
-    vTaskDelay(1000 / portTICK_RATE_MS);
-    ret=xTaskCreate(&beat_task, (int8_t *) "beat_task", 170, NULL, PRIO_BEAT, NULL);
-    if (ret!=pdPASS) IERR printf ("failed to start mqtt beat");
-
-    IDEB printf("%s: exit -", __func__);
-    IDEB print_mem_status(NULL);
-    vTaskDelete(NULL);
 }
 
 static void wifi_task(void *pvParameters) {
@@ -348,8 +175,7 @@ static void wifi_task(void *pvParameters) {
     sdk_wifi_set_opmode (STATION_MODE);
     sdk_wifi_station_set_config(&config);
 
-    while (1) {
-        wifi_alive = 0;
+    while (!wifi_alive) {
 
         while ((status != STATION_GOT_IP) && (retries)) {
             status = sdk_wifi_station_get_connect_status();
@@ -373,17 +199,20 @@ static void wifi_task(void *pvParameters) {
             if (wifi_alive == 0) {
                 IDEB printf("WiFi: Connected\n");
                 wifi_alive = 1;
+                // will cause loop to end
 break;
             }
-            vTaskDelay(5000 / portTICK_RATE_MS);
-            IDEB print_mem_status(__func__);
+            vTaskDelay(500 / portTICK_RATE_MS);
         }
 break;
         wifi_alive = 0;
         IERR printf("WiFi: disconnected\n");
         vTaskDelay(1000 / portTICK_RATE_MS);
     }
-    printf("%s: UNEXPECTED TERMINATION (for now)\n",__func__);
+
+    if (xTaskCreate(&mqtt_task_init, (int8_t *) "mqtt_task_init", 1536, NULL, PRIO_MQTT, NULL)
+       !=pdPASS) printf("Error in creating task");
+
     printf("%s: exit -", __func__);
     print_mem_status(NULL);
     vTaskDelete(NULL);
@@ -402,8 +231,6 @@ void tskdelayed(void *pvParameters) {
     vTaskDelay(2000 / portTICK_RATE_MS);
     print_mem_status(__func__);
     request_playback(TADA_FILE_NAME);
-    rc=xTaskCreate(&mqtt_task_init, (int8_t *) "mqtt_task_init", 1536, NULL, PRIO_MQTT, NULL);
-    if (rc!=pdPASS) printf("Error in creating task");
 // group 2
     vTaskDelay(20000 / portTICK_RATE_MS);
     print_mem_status(__func__);
@@ -420,19 +247,12 @@ void user_init(void) {
     print_mem_status(__func__);
 
 // data init
-    esp_spiffs_init();
-    if (esp_spiffs_mount() != SPIFFS_OK) {
-        printf("Error mount SPIFFS\n");
-    }
-    print_fs_info(__func__);
-
-    publish_queue = xQueueCreate(PUB_QUEUE_SIZE, PUB_MSG_MAX_SIZE);
-
     init_hardware(IZI_STARTUP);
+    init_filesystem();
+    init_mqtt();
     init_audio();
     init_download();
     init_ws2812();
-
 
 // init tasks
     xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_LAUNCHER, NULL);

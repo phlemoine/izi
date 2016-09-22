@@ -7,5 +7,6 @@ bool file_exist(char* filename);
 void init_download();
 void print_fs_info(const char *s);
 int  delete_file(char *filename);
-
+int  format_fs();
+void init_filesystem();
 #endif

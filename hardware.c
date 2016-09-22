@@ -13,8 +13,8 @@
 
 #define LED_OFF 1
 #define LED_ON  0
-#define LED_CONTROL_ON  0
-#define LED_CONTROL_OFF 1
+#define LED_CONTROL_ON  1
+#define LED_CONTROL_OFF 0
 
 
 // semaphore
@@ -37,8 +37,11 @@ bool init_hardware(izi_hw_mode_t mode)
 
     switch (mode) {
     case IZI_STARTUP:
-        // setup pins for led control
+        // no audio: taken care in hardware_release
+        // setup pins for led control: setting value taken care in hardware_release
+        gpio_set_pullup(GPIO_LED_CONTROL,true,false);
         gpio_enable(GPIO_LED_CONTROL, GPIO_OUTPUT);
+
         // setup pins for RTS to waldo
         gpio_enable(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, GPIO_OUTPUT);
         gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
@@ -63,7 +66,7 @@ bool init_hardware(izi_hw_mode_t mode)
         PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_I2SO_DATA);
         PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_I2SO_BCK);
         PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTDO_U,  FUNC_I2SO_WS);
-        gpio_write(GPIO_LED_CONTROL, LED_CONTROL_ON);
+        hardware_led_ctrl_on();
     break;
     case IZI_UART:
         uart_set_baud(0, 115200);
@@ -91,10 +94,8 @@ bool init_hardware(izi_hw_mode_t mode)
 
 bool hardware_release()
 {
-    gpio_enable(GPIO_MAX98357A_SD, GPIO_OUTPUT);
-    gpio_write(GPIO_MAX98357A_SD, 0); // shutdown audio amp
-
-    gpio_write(GPIO_LED_CONTROL, LED_CONTROL_OFF); // shutdown led control
+    hardware_audio_amp_off();
+    hardware_led_ctrl_off();
     return (xSemaphoreGive(xSemaphore_i2s_pins) == pdTRUE);
 }
 
@@ -118,7 +119,7 @@ void led_blue_off() {
 void reset_waldo() {
     PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_GPIO3);
     PIN_PULLUP_DIS(PERIPHS_IO_MUX_U0RXD_U);
-    gpio_enable(3, GPIO_OUTPUT);
+    gpio_enable(3, GPIO_OUTPUT); // force waldo's gpio15 to 0 to ensure boot
     gpio_write(3, 0);
     gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
     gpio_write(GPIO_RST_WALDO, 1);
@@ -126,4 +127,21 @@ void reset_waldo() {
     gpio_write(GPIO_RST_WALDO, 0);
     vTaskDelay(300 / portTICK_RATE_MS);
     gpio_write(GPIO_RST_WALDO, 1);
+}
+inline void hardware_audio_amp_on() {
+    gpio_enable(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
+    gpio_write(GPIO_MAX98357A_SD, 1);
+}
+inline void hardware_audio_amp_off() {
+    // setting an open drain pin to 0 really forces it to 0 (yet TBV)
+    gpio_enable(GPIO_MAX98357A_SD, GPIO_OUTPUT);
+    gpio_write(GPIO_MAX98357A_SD, 0);
+}
+inline void hardware_led_ctrl_on() {
+    gpio_write(GPIO_LED_CONTROL, LED_CONTROL_ON);
+    vTaskDelay(100 / portTICK_RATE_MS);
+}
+inline void hardware_led_ctrl_off() {
+    vTaskDelay(100 / portTICK_RATE_MS);
+    gpio_write(GPIO_LED_CONTROL, LED_CONTROL_OFF); // shutdown led control
 }

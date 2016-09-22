@@ -34,20 +34,13 @@
  #endif
 #endif
 
-
-// program const
-#define WEB_PORT "80"
-#define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
-#define HOST_PATH    "/sampledir/"
-#define TEST_FILE_NAME    "test.txt" // <-- update next line too
-#define TEST_FILE_NAME_LEN 8 //  <-- update me if you update above
-
 static xQueueHandle download_queue;
-#define FILE_DOWNLOAD_QUEUE_SIZE  5
 typedef struct {
   char filename[FILE_NAME_SIZE];
   void* callback;
 } download_queue_item_t;
+
+extern spiffs fs;
 
 // code
 bool file_exist(char* filename)
@@ -60,8 +53,13 @@ bool file_exist(char* filename)
 
 int delete_file(char *f)
 {
-  extern spiffs fs;
   return SPIFFS_remove(&fs, f);
+}
+
+int format_fs()
+{
+  SPIFFS_unmount(&fs);  // FS must be unmounted before formating
+  return (SPIFFS_format(&fs) == SPIFFS_OK);
 }
 
 void print_fs_info(const char *s)
@@ -159,9 +157,7 @@ int failures=0;
         print_mem_status(__func__);
 
 #ifdef DEBUG_FILE_SYSTEM_SLOW
-#define SOCKET_RECV_BUF_SIZE 1024
-#else
-#define SOCKET_RECV_BUF_SIZE 128
+#define SOCKET_RECV_BUF_SIZE 1024  // compiler will warn about redefinition
 #endif
         int testmode=(!strncmp(file,TEST_FILE_NAME,TEST_FILE_NAME_LEN));
 //sdk_system_overclock();
@@ -255,4 +251,11 @@ void init_download() {
 #else
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
 #endif
+}
+void init_filesystem() {
+    esp_spiffs_init();
+    if (esp_spiffs_mount() != SPIFFS_OK) {
+        printf("Error mount SPIFFS\n");
+    }
+    print_fs_info(__func__);
 }

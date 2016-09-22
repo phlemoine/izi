@@ -163,5 +163,5 @@ void init_ws2812(void)
 {
     vSemaphoreCreateBinary(semaphore_ws2812);
     // launch task
-    xTaskCreate(&tskws2812, (signed char *)"tskws2812", 140, NULL, PRIO_WS2812, NULL);
+    xTaskCreate(&tskws2812, (signed char *)"tskws2812", 144, NULL, PRIO_WS2812, NULL);
 }

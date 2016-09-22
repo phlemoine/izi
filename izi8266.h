@@ -12,8 +12,19 @@
 #define debug1(fmt, ...) printf("%s" fmt "\n", __func__, ## __VA_ARGS__);
 #define debugE(fmt, ...) printf("%s" fmt "\n", __func__, ## __VA_ARGS__);
 
+// memory allocation related defines
 #define FILE_NAME_SIZE 9
+#define MQTT_BUF_SIZE 75              // MQTT API requires we provide the buffers
+#define PUB_QUEUE_SIZE 8              // queue of PUB_MSG_MAX_SIZE
+#define PUB_MSG_MAX_SIZE 30
+#define AUDIO_PLAYBACK_QUEUE_SIZE 5   // queue of FILE_NAME_SIZE
+#define FILE_DOWNLOAD_QUEUE_SIZE  5   // queue of FILE_NAME_SIZE + pointer
+#define SOCKET_RECV_BUF_SIZE 128      // buffer for reading socket/writing files
+#define WALDO_MSG_QUEUE 10            // queue of MAX_WALDO_CALL_MSG
+#define MAX_WALDO_CALL_MSG 30
+#define MAX_RX_BUF MAX_WALDO_CALL_MSG // UART receive buffer
 
+// task priorities
 #define PRIO_PLAYER  1 // accesses sema_i2s_pins
 #define PRIO_MQTT    2 // cannot be lower priority or it causes timer stop failures
 #define PRIO_WS2812  3 // accesses sema_i2s_pins
@@ -23,6 +34,13 @@
 #define PRIO_WALDO 6   // accesses sema_i2s_pins
 #define PRIO_TEST  6
 #define PRIO_LAUNCHER 6
+
+// program const
+#define WEB_PORT "80"
+#define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
+#define HOST_PATH    "/sampledir/"
+#define TEST_FILE_NAME    "test.txt" // <-- update next line too
+#define TEST_FILE_NAME_LEN 8 //  <-- update me if you update above
 
 //helpers
 void print_mem_status(const char* s);

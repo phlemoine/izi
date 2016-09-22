@@ -17,12 +17,12 @@
 
 #define GPIO_HANDLER gpio05_interrupt_handler
 #define MAX_WAIT_MS 15000 // should be 500
-#define MAX_WALDO_CALL_MSG 30
-#define MAX_RX_BUF MAX_WALDO_CALL_MSG
 static xQueueHandle msg_queue;
 
+//#define DEBUG_RTS_INTR
+#ifdef DEBUG_RTS_INTR
 xQueueHandle ts_queue;
-#pragma message "remove me"
+#endif
 
 int call_waldo(char *sz_command)
 {
@@ -64,7 +64,7 @@ void send_cava()
 
 bool send_pending_messages()
 {
-    IDEB printf("%s: Started\n",__func__);
+    IDEB2 printf("%s: Started\n",__func__);
     char sz_command[MAX_WALDO_CALL_MSG];
     int msg_exist = xQueueReceive(msg_queue, sz_command, 0);
     if (msg_exist == pdFALSE) {
@@ -164,8 +164,10 @@ void tskwaldo(void *pvParameters)
         wait_start();
         IDEB printf("%s: %d: starting rx/tx loop -", __func__, xTaskGetTickCount());
         IDEB print_mem_status("");
-int ts;//TODO : surround with #compile/debug
-if (pdTRUE==xQueueReceive(ts_queue,&ts,0)) { printf ("gpio5 intr ts=%d\n",ts);}
+#ifdef DEBUG_RTS_INTR
+        int ts;
+        if (pdTRUE==xQueueReceive(ts_queue,&ts,0)) { printf ("gpio5 intr ts=%d\n",ts);}
+#endif
         init_hardware(IZI_UART); // take sema and init HW pins
         // are we initiating the request ? then RTS from waldo is high
         // if he is initiating, RTS is low
@@ -209,8 +211,10 @@ void GPIO_HANDLER(void)
     if ((last_ts>0) && (last_ts-ts < 200)) return; //debounce
     last_ts=ts;
 */
-int ts=xTaskGetTickCountFromISR();
-xQueueSendFromISR(ts_queue, &ts, 0);
+#ifdef DEBUG_RTS_INTR
+    int ts=xTaskGetTickCountFromISR();
+    xQueueSendFromISR(ts_queue, &ts, 0);
+#endif
 
     char sz_command[MAX_WALDO_CALL_MSG];
     strcpy(sz_command,"cavaZ");
@@ -221,8 +225,10 @@ xQueueSendFromISR(ts_queue, &ts, 0);
 void init_sniffer()
 {
 
-ts_queue=xQueueCreate(20,sizeof(int));
-    msg_queue = xQueueCreate(10, sizeof(char)*MAX_WALDO_CALL_MSG);
+#ifdef DEBUG_RTS_INTR
+    ts_queue=xQueueCreate(20,sizeof(int));
+#endif
+    msg_queue = xQueueCreate(WALDO_MSG_QUEUE, sizeof(char)*MAX_WALDO_CALL_MSG);
     gpio_enable(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, GPIO_INPUT);
     gpio_set_interrupt(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, GPIO_INTTYPE_EDGE_NEG);
 

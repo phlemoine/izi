@@ -7,12 +7,16 @@ enhancements
   "gradient" feature with 3 color points
   file download to report data size only, not header+data
   log server activity into a dedicatd log, not in shell
+  add checkpoint on message's lenght when publishing or receiving to ensure buffer are properly sized. also monitor publish queue lenght
+  make waldo reporting every minute min
 
 annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
     = change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
+  check why led task sema is available at first take
 
 critical features
+  redo the wifi task, poll wifi status in beat_task, make sure wifi can connect and launch mqtt AFTER wifi exits
   file system cleanup when a new file cannot be downloaded
   handle certificate provisioning
   AP configuration
@@ -21,10 +25,10 @@ critical features
   OTA
 
 critical bugs
+  led color randomly change after audio playback  <--------------------------------------------
   audio quality is real crap
       looks like waldo opens uart when not allowed, impacting audio
       look at i2s clock dividers
-  led color randomly change after audio playback
   writing to file system takes too long after 700k
   wifi stack crashes when wifi has never been configured
   IZI and waldo go crazy with cava/endS... check either debounce for intr or timeout...
@@ -51,8 +55,9 @@ memory optimization
   MQTT:
       #define MAX_MESSAGE_HANDLERS 5
           in MQTTClient.h
-          reduce to 2 or 3
-      buffers passed to NewMQTTClient API from izi8266.c (100)
+          reduce to 2 or 3 <- done, current is 2
+      buffers passed to NewMQTTClient API from izi8266.c (100)<-- reduced to 75. crash at 50
   queues:
-      #define PUB_QUEUE_SIZE 10
-      #define PUB_MSG_MAX_SIZE 50 <-- can prob reduce
+      #define PUB_QUEUE_SIZE 10   <-- reduced to 8
+      #define PUB_MSG_MAX_SIZE 50 <-- reduced to 30
+  all #define in izi.h

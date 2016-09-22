@@ -1,21 +1,22 @@
 #!/bin/bash
 test_log=/dev/null
 test_report=test/test_report.txt
-NUM_TC=10
-
+NUM_TC=11
 testcase() {
   res=""
+  why=""
   while [ "$res" == "" ]
   do 
-    echo -n "$1 : [y/n/i] " 
+    echo -n "$1 : [y/n/i/w] " 
     read -N 1 yn; echo
     case $yn in
       [yY]) res="PASSED";;
-      [nN]) res="FAILED";;
+      [nN]) res="FAILED"; read -p "why? : " why;;
       [iI]) res="inconclusive";;
+      [wW]) res="waiting results";;
     esac 
   done
-  echo $2 $res >>$test_report
+  echo $2 $res $why >>$test_report
 }
 
 ###############################
@@ -91,6 +92,13 @@ echo "Reset Izi"
 if [ $# -eq 0 ]; then
 python ../../aws/w2.py esp8266/control test:rsti
 testcase "check the logs from Izi: should show a reset" TC10
+fi
+}
+TC11(){
+echo "Format file system"
+if [ $# -eq 0 ]; then
+python ../../aws/w2.py esp8266/control test:form
+testcase "check the logs from Izi: should show something" TC11
 fi
 }
 

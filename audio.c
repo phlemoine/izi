@@ -17,9 +17,7 @@
 #include "fcntl.h"
 #include "unistd.h"
 
-#include "spiffs.h"
-#include "esp_spiffs.h"
-
+#include <stdio.h>
 #include "i2s_dma/i2s_dma.h"
 
 #include "audio.h"
@@ -32,7 +30,6 @@
 #define MIN_DMA_QUEUE_SIZE          3
 
 static xQueueHandle playback_queue;
-#define AUDIO_PLAYBACK_QUEUE_SIZE 5
 
 // Circular list of descriptors
 static dma_descriptor_t dma_block_list[MAX_DMA_QUEUE_SIZE];
@@ -176,8 +173,7 @@ static bool play_data(int fd, int chan)
         if (read_bytes<=0) return false;
     }
 //TODO : see if this can be moved to before calling the function. otherwise , call it only when needed
-    gpio_enable(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
-    gpio_write(GPIO_MAX98357A_SD, 1);
+    hardware_audio_amp_on();
 
     return true;
 }
@@ -235,11 +231,10 @@ int playback_wav(char *filename) {
 //vTaskSuspendAll (); <-- WDT
 //sdk_system_overclock();
     i2s_dma_start(dma_block_list);
-//gpio_enable(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
-//gpio_write(GPIO_MAX98357A_SD, 1);
+//hardware_audio_amp_on();
     while (play_data(fdr,wav_header.num_channels)) {};
     // shutdown amp as early as possible
-    gpio_write(GPIO_MAX98357A_SD, 0);
+    hardware_audio_amp_off();
 
     i2s_dma_stop();
 //sdk_system_restoreclock();
