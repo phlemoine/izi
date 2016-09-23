@@ -24,7 +24,6 @@
 #endif
 
 extern void topic_received(MessageData *md);
-extern void beat_task(void *pvParameters);
 extern int wifi_alive;
 
 /* certs, key, and endpoint */
@@ -48,9 +47,10 @@ xQueueHandle publish_queue;
 
 
 inline int mqtt_publish( char* buf) {
+     // what happens if buf is shorter than a queue item ?? TODO
     if (xQueueSend(publish_queue, (void*) buf, 0) == pdTRUE)
     {
-        if ( strlen(buf) > PUB_MSG_MAX_SIZE ) mqtt_publish(buf+PUB_MSG_MAX_SIZE);
+        if ( strlen(buf) > PUB_MSG_MAX_SIZE ) return mqtt_publish(buf+PUB_MSG_MAX_SIZE);
         return 1;
     }
     else {
@@ -105,13 +105,12 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
 }
 
 
-void mqtt_task_loop() {
+void tskmqttloop() {
 
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
 
     MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
-    xQueueReset(publish_queue);// why?  TODO
 
     while (wifi_alive && !ssl_reset) {
 
@@ -143,7 +142,7 @@ void mqtt_task_loop() {
     vTaskDelete(NULL);
 }
 
-void mqtt_task_init(void *pvParameters) {
+void tskmqttinit(void *pvParameters) {
 
     int ret = 0;//TODO remove me
     char mqtt_client_id[20]; //17 should be sufficient TODO
@@ -201,15 +200,6 @@ void mqtt_task_init(void *pvParameters) {
         IDEB printf("MQTT: Connected\n");
         break;
     }
-
-    ret=xTaskCreate(&mqtt_task_loop, (signed char *)"mqtt_task_loop", 350, NULL, PRIO_MQTT, NULL);
-    if (ret!=pdPASS) IERR printf ("failed to start mqtt loop");
-
-    init_sniffer();
-
-    vTaskDelay(1000 / portTICK_RATE_MS);
-    ret=xTaskCreate(&beat_task, (int8_t *) "beat_task", 170, NULL, PRIO_BEAT, NULL);
-    if (ret!=pdPASS) IERR printf ("failed to start mqtt beat");
 
     IDEB printf("%s: exit -", __func__);
     IDEB print_mem_status(NULL);

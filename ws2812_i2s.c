@@ -37,6 +37,7 @@ void tskws2812 (void *pvParameters)
             IDEB printf("red:%x,green:%x,blue:%x\n",colour.red,colour.green,colour.blue);
             ws2812_i2s_init(LED_NUMBER);
             ws2812_i2s_update(&colour);
+            vTaskDelay(100 / portTICK_RATE_MS); // looks like we should not shut the led off too rapidly
             hardware_release();
         }
 
@@ -162,6 +163,7 @@ bool ws2812_control_rgb(unsigned char* c)
 void init_ws2812(void)
 {
     vSemaphoreCreateBinary(semaphore_ws2812);
+    xSemaphoreTake(semaphore_ws2812, portMAX_DELAY); // really ??
     // launch task
     xTaskCreate(&tskws2812, (signed char *)"tskws2812", 144, NULL, PRIO_WS2812, NULL);
 }

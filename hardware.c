@@ -13,8 +13,8 @@
 
 #define LED_OFF 1
 #define LED_ON  0
-#define LED_CONTROL_ON  1
-#define LED_CONTROL_OFF 0
+#define LED_CONTROL_ON  0
+#define LED_CONTROL_OFF 1
 
 
 // semaphore
@@ -39,7 +39,7 @@ bool init_hardware(izi_hw_mode_t mode)
     case IZI_STARTUP:
         // no audio: taken care in hardware_release
         // setup pins for led control: setting value taken care in hardware_release
-        gpio_set_pullup(GPIO_LED_CONTROL,true,false);
+//        gpio_set_pullup(GPIO_LED_CONTROL,true,false);
         gpio_enable(GPIO_LED_CONTROL, GPIO_OUTPUT);
 
         // setup pins for RTS to waldo
@@ -142,6 +142,6 @@ inline void hardware_led_ctrl_on() {
     vTaskDelay(100 / portTICK_RATE_MS);
 }
 inline void hardware_led_ctrl_off() {
-    vTaskDelay(100 / portTICK_RATE_MS);
     gpio_write(GPIO_LED_CONTROL, LED_CONTROL_OFF); // shutdown led control
+    vTaskDelay(100 / portTICK_RATE_MS);
 }

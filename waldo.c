@@ -109,7 +109,7 @@ bool receive_message(int timeout_ms) {
 
     while(1) {
         int c = get_char_from_sniffer();
-        if (c>0) {
+        if ( (c>=32 /*space*/) && (c<=125) ) {
             IDEB2 printf("%s: Received: %c ('S' to Stop)\n",__func__,c);
             buf[r++]=c;
             if (r==MAX_RX_BUF) {
@@ -156,11 +156,9 @@ void tskwaldo(void *pvParameters)
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
 
-    // reset waldo before actually waiting for intr
-    reset_waldo();
-    vTaskDelay(400 / portTICK_RATE_MS);
+    // waldo is reset at startup and is ready for receiving message for a while
 
-    while (1) {
+    for (;;) {
         wait_start();
         IDEB printf("%s: %d: starting rx/tx loop -", __func__, xTaskGetTickCount());
         IDEB print_mem_status("");
@@ -198,8 +196,7 @@ void tskwaldo(void *pvParameters)
 	hardware_release();// give sema
         IDEB printf("%s: %d: ok: closing rx/tx loop -", __func__, xTaskGetTickCount());
         IDEB print_mem_status("");
-//taskYIELD();
-vTaskDelay(50 / portTICK_RATE_MS);
+        vTaskDelay(50 / portTICK_RATE_MS);
     }
 }
 
@@ -222,9 +219,8 @@ void GPIO_HANDLER(void)
 }
 
 
-void init_sniffer()
+void init_waldo()
 {
-
 #ifdef DEBUG_RTS_INTR
     ts_queue=xQueueCreate(20,sizeof(int));
 #endif
@@ -233,5 +229,4 @@ void init_sniffer()
     gpio_set_interrupt(GPIO_SNIFFER_TO_MAIN_RTS_MAIN_SIDE, GPIO_INTTYPE_EDGE_NEG);
 
     xTaskCreate(&tskwaldo, (signed char *)"tskwaldo", 220, NULL, PRIO_WALDO, NULL);
-
 }

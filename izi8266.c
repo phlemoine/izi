@@ -45,8 +45,8 @@
 
 
 volatile int wifi_alive = 0;
-extern xQueueHandle publish_queue;
-extern void mqtt_task_init(void *pvParameters);
+extern void tskmqttinit(void *pvParameters);
+extern void tskmqttloop(void *pvParameters);
 
 void  test_file_task(void* pvParameters)
 {
@@ -63,14 +63,14 @@ void print_mem_status(const char* s){
 }
 
 // MQTT tasks
-void beat_task(void *pvParameters) {
+void tskmonitor(void *pvParameters) {
     char msg[PUB_MSG_MAX_SIZE];
 
     printf("%s: started -", __func__);
     print_mem_status("");
 
     // "register" to the system
-    xQueueSend(publish_queue, "hello", 0);//TODO probably bad... queue may copy max lenght, not sz
+    mqtt_publish("hello");
     while (1) {
         if (!wifi_alive) {
             vTaskDelay(1000 / portTICK_RATE_MS);
@@ -84,9 +84,7 @@ void beat_task(void *pvParameters) {
         snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %lu",
             xTaskGetTickCount(), xPortGetFreeHeapSize(),
             4*uxTaskGetStackHighWaterMark(NULL));
-        if (xQueueSend(publish_queue, (void *) msg, 0) == pdFALSE) {
-            IERR printf("Publish queue overflow\n");
-        }
+        mqtt_publish(msg);
 
         vTaskDelay(10*60*1000 / portTICK_RATE_MS);
     }
@@ -210,7 +208,37 @@ break;
         vTaskDelay(1000 / portTICK_RATE_MS);
     }
 
-    if (xTaskCreate(&mqtt_task_init, (int8_t *) "mqtt_task_init", 1536, NULL, PRIO_MQTT, NULL)
+    printf("%s: exit -", __func__);
+    print_mem_status(NULL);
+    vTaskDelete(NULL);
+}
+
+void tsklauncher(void *pvParameters) {
+    printf("%s: started -",__func__);
+    print_mem_status("");
+
+// launch audio and wait for completion
+//    request_playback(TADA_FILE_NAME);
+//    vTaskDelay(5000 / portTICK_RATE_MS);
+
+// init wifi
+wifi_alive=1;
+//    if (xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 180, NULL, PRIO_WIFI, NULL)
+//       !=pdPASS) printf("Error in creating task");
+// wait for wifi to connect and exit
+    vTaskDelay(6000 / portTICK_RATE_MS);
+// init mqtt
+    if (xTaskCreate(&tskmqttinit, (int8_t *) "tskmqttinit", 1536, NULL, PRIO_MQTT, NULL)
+       !=pdPASS) printf("Error in creating task");
+// wait for mqtt to be initialized and exit
+    vTaskDelay(20000 / portTICK_RATE_MS);
+
+    if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop", 350, NULL, PRIO_MQTT, NULL)
+       !=pdPASS) printf("Error in creating task");
+
+    init_waldo();
+
+    if (xTaskCreate(&tskmonitor, (int8_t *) "tskmonitor", 170, NULL, PRIO_BEAT, NULL)
        !=pdPASS) printf("Error in creating task");
 
     printf("%s: exit -", __func__);
@@ -218,33 +246,10 @@ break;
     vTaskDelete(NULL);
 }
 
-void tskdelayed(void *pvParameters) {
-    printf("%s: started -",__func__);
-    print_mem_status("");
-
-    int rc=pdPASS;
-// init tasks
-// group 0
-    rc=xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 180, NULL, PRIO_WIFI, NULL);
-    if (rc!=pdPASS) printf("Error in creating task");
-// group 1
-    vTaskDelay(2000 / portTICK_RATE_MS);
-    print_mem_status(__func__);
-    request_playback(TADA_FILE_NAME);
-// group 2
-    vTaskDelay(20000 / portTICK_RATE_MS);
-    print_mem_status(__func__);
-// all done
-// TODO: wait here for mqtt loop to exit ... this will mean it needs a reinit... loop on mqtt init
-    printf("%s: exit -", __func__);
-    print_mem_status(NULL);
-    vTaskDelete(NULL);
-}
-
 void user_init(void) {
     uart_set_baud(0, 115200);
-    printf("SDK version: %s\n", sdk_system_get_sdk_version() );
-    print_mem_status(__func__);
+    IDEB printf("SDK version: %s\n", sdk_system_get_sdk_version() );
+    IDEB print_mem_status(__func__);
 
 // data init
     init_hardware(IZI_STARTUP);
@@ -254,6 +259,8 @@ void user_init(void) {
     init_download();
     init_ws2812();
 
+    IDEB print_mem_status(__func__);
+
 // init tasks
-    xTaskCreate(&tskdelayed, (signed char *)"tskdelayed", 200, NULL, PRIO_LAUNCHER, NULL);
+    xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 200, NULL, PRIO_LAUNCHER, NULL);
 }

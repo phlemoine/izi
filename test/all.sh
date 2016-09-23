@@ -1,7 +1,7 @@
 #!/bin/bash
 test_log=/dev/null
 test_report=test/test_report.txt
-NUM_TC=11
+NUM_TC=12
 testcase() {
   res=""
   why=""
@@ -99,6 +99,13 @@ echo "Format file system"
 if [ $# -eq 0 ]; then
 python ../../aws/w2.py esp8266/control test:form
 testcase "check the logs from Izi: should show something" TC11
+fi
+}
+TC12(){
+echo "check the led cycling thru rainbow colors and switching off"
+if [ $# -eq 0 ]; then
+./test/rainbow.sh 3 >>$test_log
+testcase "did you see the led cycling thru rainbow colors and turning off?" TC12
 fi
 }
 
