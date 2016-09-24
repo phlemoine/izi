@@ -51,75 +51,38 @@ void tskws2812 (void *pvParameters)
     vTaskDelete(NULL);
 }
 
-bool ws2812_control(ws2812_commands_t command)
+bool ws2812_control_color(unsigned char* col)
 {
     ws2812_pixel_t colour = {0, 0, 0};
-//redundant? TODO
-    colour.red=0;
-    colour.green=0;
-    colour.blue=0;
-
-//TODO add table and lookup
-    switch (command)
+    switch (*col)
     {
-    case WS2812_EMERALD:
-      colour.red=85;
-      colour.blue=120;
-      colour.green=200;
-      break;
-    case WS2812_LILAS:
-      colour.red=85;
-      colour.blue=212;
-      colour.green=63;
-      break;
-    case WS2812_TURQUOISE:
-      colour.red=64;
-      colour.blue=224;
-      colour.green=208;
-      break;
-    case WS2812_PURPLE: 
-      colour.blue=0xff;
-      colour.red=0xff;
-      break;
-    case WS2812_BLUE: 
-      colour.blue=0xFF;
-      break;
-    case WS2812_RED:
-      colour.red=0xFF;
-      break;
-    case WS2812_YELLOW:
-      colour.green=0xff;
-      colour.red=0xff;
-      break;
-    case WS2812_WHITE:
-      colour.blue=0xff;
-      colour.red=0xff;
-      colour.green=0xff;
-      break;
-    case WS2812_GREEN:
-      colour.green=0xff;
-      break;
-    case WS2812_ORANGE:
-      colour.red=0xff;
-      colour.green=165;
-      break;
-    case WS2812_SALMON:
-      colour.red=0xff;
-      colour.green=160;
-      colour.blue=122;
-      break;
-    case WS2812_CORAL:
-      colour.red=0xff;
-      colour.green=127;
-      colour.blue=80;
-      break;
-    case WS2812_DARK_ORANGE:
-      colour.red=0xff;
-      colour.green=140;
-      break;
-    case WS2812_OFF:
-    default:
- // already set to 0
+    case 'w'://WS2812_WHITE
+      colour.blue=0xff; colour.red=0xff; colour.green=0xff; break;
+    case 'e'://WS2812_EMERALD
+      colour.red=85;   colour.green=200; colour.blue=120;   break;
+    case 'l'://WS2812_LILAS
+      colour.red=85;   colour.green=63;  colour.blue=212;   break;
+    case 't'://WS2812_TURQUOISE
+      colour.red=64;   colour.green=208; colour.blue=224;   break;
+    case 's'://WS2812_SALMON
+      colour.red=0xff; colour.green=160; colour.blue=122;   break;
+    case 'c'://WS2812_CORAL
+      colour.red=0xff; colour.green=127; colour.blue=80;    break;
+    case 'y'://WS2812_YELLOW
+      colour.red=0xff; colour.green=0xff; break;
+    case 'p'://WS2812_PURPLE
+      colour.red=0xff; colour.blue=0xff;  break;
+    case 'o'://WS2812_ORANGE
+      colour.red=0xff; colour.green=165;  break;
+    case 'd'://WS2812_DARK_ORANGE
+      colour.red=0xff; colour.green=140;  break;
+    case 'b'://WS2812_BLUE
+      colour.blue=0xFF;  break;
+    case 'r'://WS2812_RED
+      colour.red=0xFF;   break;
+    case 'g'://WS2812_GREEN
+      colour.green=0xff; break;
+    default: // already set to 0
     break;
     }
 

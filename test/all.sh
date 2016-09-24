@@ -1,7 +1,7 @@
 #!/bin/bash
+NUM_TC=14
 test_log=/dev/null
 test_report=test/test_report.txt
-NUM_TC=12
 testcase() {
   res=""
   why=""
@@ -60,7 +60,7 @@ TC6(){
 echo "Adding a friend: DELL tablet. No impact on DB"
 if [ $# -eq 0 ]; then
 #add dell tablet in the list of friends
-python ../../aws/w2.py esp8266/control test:calladdfriend989096fd4ed6K99Z
+python ../../aws/w2.py esp8266/control test:calladdfriend989096fd4ed6K99Z >>$test_log
 testcase "check the logs from the server: should show a 'found K'" TC6
 fi
 }
@@ -68,36 +68,36 @@ TC7(){
 echo "Changing friend's rssi level so I and r ping pong. No impact on DB"
 if [ $# -eq 0 ]; then
 #add dell tablet in the list of friends
-python ../../aws/w2.py esp8266/control test:callsetrssir99Z
-python ../../aws/w2.py esp8266/control test:callsetrssiI99Z
+python ../../aws/w2.py esp8266/control test:callsetrssir99Z >>$test_log
+python ../../aws/w2.py esp8266/control test:callsetrssiI99Z >>$test_log
 testcase "check the logs from waldo: should show a command... and light should go blue and light blue" TC7
 fi
 }
 TC8(){
 echo "Init waldo with 5 friends"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/status hello
+python ../../aws/w2.py esp8266/status hello >>$test_log
 testcase "check the logs from waldo: should show a series of command" TC8
 fi
 }
 TC9(){
 echo "Reset Waldo"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/control test:rstw
+python ../../aws/w2.py esp8266/control test:rstw >>$test_log
 testcase "check the logs from waldo: should show a reset" TC9
 fi
 }
 TC10(){
 echo "Reset Izi"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/control test:rsti
+python ../../aws/w2.py esp8266/control test:rsti >>$test_log
 testcase "check the logs from Izi: should show a reset" TC10
 fi
 }
 TC11(){
 echo "Format file system"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/control test:form
+python ../../aws/w2.py esp8266/control test:form >>$test_log
 testcase "check the logs from Izi: should show something" TC11
 fi
 }
@@ -106,6 +106,22 @@ echo "check the led cycling thru rainbow colors and switching off"
 if [ $# -eq 0 ]; then
 ./test/rainbow.sh 3 >>$test_log
 testcase "did you see the led cycling thru rainbow colors and turning off?" TC12
+fi
+}
+TC13(){
+echo "force izi to report status"
+if [ $# -eq 0 ]; then
+python ../../aws/w2.py esp8266/control test:rept >>$test_log
+read -p "press enter to run sql query" enter
+mysql -u root izi -e "select thing_id,version,file_system_used,last_seen,now() from izi_device where thing_id='esp8266';"
+testcase "check database to see updated timestamp and FS usage" TC13
+fi
+}
+TC14(){
+echo "led color should not randomly change after audio playback"
+if [ $# -eq 0 ]; then
+./test/led+voice.sh >>$test_log
+testcase "carefully watch the led blink g/r and ensure it does not lit any other color while audio plays" TC14
 fi
 }
 

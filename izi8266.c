@@ -62,6 +62,15 @@ void print_mem_status(const char* s){
            xPortGetFreeHeapSize(), 4*uxTaskGetStackHighWaterMark(NULL));
 }
 
+void report() {
+    char msg[PUB_MSG_MAX_SIZE];
+    snprintf(msg, sizeof(msg), "V%sT%u:H%u:FS%02u",
+        IZI_VERSION,
+        xTaskGetTickCount(), xPortGetFreeHeapSize(),
+        get_fs_usage());
+    postfor_publish(msg);
+}
+
 void topic_received(MessageData *md) {
     MQTTMessage *message = md->message;//TODO save this..use macro
     int i;
@@ -97,22 +106,7 @@ void topic_received(MessageData *md) {
     } else if (!strncmp(message->payload, "test:rgb", 8)) {
         ws2812_control_rgb(((unsigned char*)(message->payload+8)));
     } else if (!strncmp(message->payload, "test:col", 8)) {
-        ws2812_control(
-          ((char*)message->payload)[8]=='b'?WS2812_BLUE:
-          ((char*)message->payload)[8]=='w'?WS2812_WHITE:
-          ((char*)message->payload)[8]=='y'?WS2812_YELLOW:
-          ((char*)message->payload)[8]=='r'?WS2812_RED:
-          ((char*)message->payload)[8]=='p'?WS2812_PURPLE:
-          ((char*)message->payload)[8]=='t'?WS2812_TURQUOISE:
-          ((char*)message->payload)[8]=='e'?WS2812_EMERALD:
-          ((char*)message->payload)[8]=='l'?WS2812_LILAS:
-          ((char*)message->payload)[8]=='o'?WS2812_ORANGE:
-          ((char*)message->payload)[8]=='s'?WS2812_SALMON:
-          ((char*)message->payload)[8]=='c'?WS2812_CORAL:
-          ((char*)message->payload)[8]=='d'?WS2812_DARK_ORANGE:
-          ((char*)message->payload)[8]=='g'?WS2812_GREEN:WS2812_OFF
-//move this in ws2812 function TODO
-        );
+        ws2812_control_color(((unsigned char*)(message->payload+8)));
     } else if (!strncmp(message->payload, "test:take", 9)) {
         init_hardware(IZI_AUDIO); //for test, huh? audio init does nothing but take sema
     } else if (!strncmp(message->payload, "test:give", 9)) {
@@ -126,10 +120,24 @@ void topic_received(MessageData *md) {
         sdk_system_restart();
     } else if (!strncmp(message->payload, "test:form", 9)) {
         format_fs();
+    } else if (!strncmp(message->payload, "test:rept", 9)) {
+        report();
     } else if (!strncmp(message->payload, "test:ldon", 9)) {
         hardware_led_ctrl_on();
     } else if (!strncmp(message->payload, "test:ldof", 9)) {
         hardware_led_ctrl_off();
+    } else if (!strncmp(message->payload, "test:memo", 9)) {
+        int m=2048; char* p[30]; int j=0;
+        for (;;) {
+          p[j]=pvPortMalloc(m);
+          printf("[%2d] alloc of %4d ",j,m);
+          if (!p[j]) { printf("failed\n");        m=m/2; if(m==128) break;}
+          else       { printf("ok at %x\n",p[j]); j++;  }
+        }
+        for (int k=0;k<j;k++) vPortFree(p[k]);
+    } else {
+        postfor_publish("unknown command");
+        IERR printf("Error: unknown command\n");
     }
 }
 
@@ -229,6 +237,7 @@ wifi_alive=1;
         if (tick == 1) {
             // "register" to the system
             postfor_publish("hello");
+            report();
         }
 
         if (!(tick%TICK_5_SECONDS)) {
@@ -243,12 +252,7 @@ wifi_alive=1;
             IDEB print_fs_info(__func__);
             IDEB printf("%s: Schedule to publish\n",__func__);
 
-            char msg[PUB_MSG_MAX_SIZE];
-            snprintf(msg, sizeof(msg), "V%sT%u:H%u:FS%u",
-                IZI_VERSION,
-                xTaskGetTickCount(), xPortGetFreeHeapSize(),
-                get_fs_usage());
-            postfor_publish(msg);
+            report();
         }
 
         vTaskDelay(TICK_SECOND*1000 / portTICK_RATE_MS);

@@ -14,18 +14,16 @@ annoying bugs
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
     = change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
   check why led task sema is available at first take
+  reduce 15s timeout when receiving from waldo
 
 critical features
   redo the wifi task, poll wifi status in beat_task, make sure wifi can connect and launch mqtt AFTER wifi exits
   file system cleanup when a new file cannot be downloaded
   handle certificate provisioning
   AP configuration
-  report version number
-  reduce 15s timeout when receiving from waldo
   OTA
 
 critical bugs
-  led color randomly change after audio playback  <--------------------------------------------
   audio quality is real crap
       looks like waldo opens uart when not allowed, impacting audio
       look at i2s clock dividers
@@ -34,8 +32,6 @@ critical bugs
   IZI and waldo go crazy with cava/endS... check either debounce for intr or timeout...
      for sure timeout on waldo side creates a de-sync
   waldo may reboot on its own and lose config... maybe he is the one that should send a hello
-  main cannot be programmed if waldo is powered on !
-     what about booting waldo and setting rx/tx open drain?
 
 new Tests to be added/bug fixed:
   wifi disconnection : use TPLink and power it off
@@ -50,6 +46,9 @@ new Tests to be added/bug fixed:
   uart messages are not seen by izi before the 4th/5th message
   do not add friend if already in the list
   handle color change in queue: TC2
+  report version number: TC13
+  led color randomly change after audio playback TC14
+  main cannot be programmed if waldo is powered on ! (  what about booting waldo and setting rx/tx open drain?)
 
 memory optimization
   MQTT:
