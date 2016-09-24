@@ -85,7 +85,7 @@ int get_char_from_sniffer()
 
 bool process_message(char* buf) {
     if (!strncmp(buf,"found waldo:",12)) {
-        if (!mqtt_publish(buf) ) {
+        if (!postfor_publish(buf) ) {
             return false;
         }
     } else if (!strncmp(buf,"ack",3)) {

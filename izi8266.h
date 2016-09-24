@@ -3,6 +3,8 @@
 #ifndef __H_IZI8266_H
 #define __H_IZI8266_H
 
+#define IZI_VERSION "1.0"
+
 #define IDEB 
 #define IDEB2 if(0)
 #define IERR

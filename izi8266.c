@@ -62,34 +62,6 @@ void print_mem_status(const char* s){
            xPortGetFreeHeapSize(), 4*uxTaskGetStackHighWaterMark(NULL));
 }
 
-// MQTT tasks
-void tskmonitor(void *pvParameters) {
-    char msg[PUB_MSG_MAX_SIZE];
-
-    printf("%s: started -", __func__);
-    print_mem_status("");
-
-    // "register" to the system
-    mqtt_publish("hello");
-    while (1) {
-        if (!wifi_alive) {
-            vTaskDelay(1000 / portTICK_RATE_MS);
-            continue;
-        }
-
-        IDEB printf("%s: Schedule to publish\n",__func__);
-        IDEB print_mem_status(__func__);
-        IDEB print_fs_info(__func__);
-
-        snprintf(msg, sizeof(msg), "%u: free heap %u, free stack %lu",
-            xTaskGetTickCount(), xPortGetFreeHeapSize(),
-            4*uxTaskGetStackHighWaterMark(NULL));
-        mqtt_publish(msg);
-
-        vTaskDelay(10*60*1000 / portTICK_RATE_MS);
-    }
-}
-
 void topic_received(MessageData *md) {
     MQTTMessage *message = md->message;//TODO save this..use macro
     int i;
@@ -222,9 +194,9 @@ void tsklauncher(void *pvParameters) {
 //    vTaskDelay(5000 / portTICK_RATE_MS);
 
 // init wifi
-wifi_alive=1;
 //    if (xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 180, NULL, PRIO_WIFI, NULL)
 //       !=pdPASS) printf("Error in creating task");
+wifi_alive=1;
 // wait for wifi to connect and exit
     vTaskDelay(6000 / portTICK_RATE_MS);
 // init mqtt
@@ -233,15 +205,57 @@ wifi_alive=1;
 // wait for mqtt to be initialized and exit
     vTaskDelay(20000 / portTICK_RATE_MS);
 
-    if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop", 350, NULL, PRIO_MQTT, NULL)
+    if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop", 300, NULL, PRIO_MQTT, NULL)
        !=pdPASS) printf("Error in creating task");
 
     init_waldo();
 
-    if (xTaskCreate(&tskmonitor, (int8_t *) "tskmonitor", 170, NULL, PRIO_BEAT, NULL)
-       !=pdPASS) printf("Error in creating task");
+    // monitor our baby
+    int tick=1;
+#define TICK_SECOND 1
+#define TICK_5_SECONDS  (    5/TICK_SECOND)
+#define TICK_1_MINUTE   ( 1*60/TICK_SECOND)
+#define TICK_10_MINUTES (10*60/TICK_SECOND)
 
-    printf("%s: exit -", __func__);
+    printf("%s: starting monitoring -", __func__);
+    print_mem_status("");
+
+    for(;;) {
+        if (!wifi_alive) {
+            vTaskDelay(1000 / portTICK_RATE_MS);
+            continue;
+        }
+
+        if (tick == 1) {
+            // "register" to the system
+            postfor_publish("hello");
+        }
+
+        if (!(tick%TICK_5_SECONDS)) {
+            //check wifi status
+        }
+
+        if (!(tick%TICK_1_MINUTE)) {
+            IDEB print_mem_status(__func__);
+        }
+
+        if (!(tick%TICK_10_MINUTES)) {
+            IDEB print_fs_info(__func__);
+            IDEB printf("%s: Schedule to publish\n",__func__);
+
+            char msg[PUB_MSG_MAX_SIZE];
+            snprintf(msg, sizeof(msg), "V%sT%u:H%u:FS%u",
+                IZI_VERSION,
+                xTaskGetTickCount(), xPortGetFreeHeapSize(),
+                get_fs_usage());
+            postfor_publish(msg);
+        }
+
+        vTaskDelay(TICK_SECOND*1000 / portTICK_RATE_MS);
+        tick++;
+    }
+
+    printf("%s: UNEXPECTED exit -", __func__);
     print_mem_status(NULL);
     vTaskDelete(NULL);
 }
@@ -262,5 +276,9 @@ void user_init(void) {
     IDEB print_mem_status(__func__);
 
 // init tasks
-    xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 200, NULL, PRIO_LAUNCHER, NULL);
+    xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 170, NULL, PRIO_LAUNCHER, NULL);
+}
+void sdk_user_rf_pre_init(void)
+{
+printf ("%s: started\n",__func__);
 }

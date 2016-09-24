@@ -46,11 +46,11 @@ xQueueHandle publish_queue;
 #define MQTT_PORT 8883
 
 
-inline int mqtt_publish( char* buf) {
+inline int postfor_publish( char* buf) {
      // what happens if buf is shorter than a queue item ?? TODO
     if (xQueueSend(publish_queue, (void*) buf, 0) == pdTRUE)
     {
-        if ( strlen(buf) > PUB_MSG_MAX_SIZE ) return mqtt_publish(buf+PUB_MSG_MAX_SIZE);
+        if ( strlen(buf) > PUB_MSG_MAX_SIZE ) return postfor_publish(buf+PUB_MSG_MAX_SIZE);
         return 1;
     }
     else {

@@ -59,16 +59,25 @@ int delete_file(char *f)
 int format_fs()
 {
   SPIFFS_unmount(&fs);  // FS must be unmounted before formating
-  return (SPIFFS_format(&fs) == SPIFFS_OK);
+  if (SPIFFS_format(&fs) == SPIFFS_OK)
+    return (esp_spiffs_mount() == SPIFFS_OK);
+  else
+    return 0;
+}
+
+int get_fs_usage()
+{
+  u32_t total,used;
+  SPIFFS_info(&fs, &total, &used);
+  return (used/(total/100));
 }
 
 void print_fs_info(const char *s)
 {
   u32_t total,used;
-  extern spiffs fs;
 
   SPIFFS_info(&fs, &total, &used);
-  IDEB if (s) printf("%s: ",s);
+  IDEB if (s && *s) printf("%s: ",s);
   IDEB printf("file system: total:%d, used:%d\n",total,used);
 }
 
