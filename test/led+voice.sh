@@ -13,3 +13,5 @@ sleep 2
 ../../aws/w2.py esp8266/control test:colg
 sleep 1
 done
+
+../../aws/w2.py esp8266/control test:rgb0x000000

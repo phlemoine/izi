@@ -1,5 +1,5 @@
 #!/bin/bash
-NUM_TC=14
+NUM_TC=16
 test_log=/dev/null
 test_report=test/test_report.txt
 testcase() {
@@ -24,7 +24,7 @@ TC1(){
 echo "Play Tada"
 if [ $# -eq 0 ]; then
 python ../../aws/w2.py esp8266/control tada.wav >>$test_log
-testcase "did you hear tada ?" TC1
+testcase "did you hear tada ? use inconclusive for bad quality audio" TC1
 fi
 }
 TC2(){
@@ -111,6 +111,7 @@ fi
 TC13(){
 echo "force izi to report status"
 if [ $# -eq 0 ]; then
+mysql -u root izi -e "select thing_id,version,file_system_used,last_seen,now() from izi_device where thing_id='esp8266';"
 python ../../aws/w2.py esp8266/control test:rept >>$test_log
 read -p "press enter to run sql query" enter
 mysql -u root izi -e "select thing_id,version,file_system_used,last_seen,now() from izi_device where thing_id='esp8266';"
@@ -120,10 +121,37 @@ fi
 TC14(){
 echo "led color should not randomly change after audio playback"
 if [ $# -eq 0 ]; then
+echo "carefully watch the led blink g/r and ensure it does not lit any other color while audio plays"
 ./test/led+voice.sh >>$test_log
-testcase "carefully watch the led blink g/r and ensure it does not lit any other color while audio plays" TC14
+testcase "confirm the led only lit green/red (y)" TC14
 fi
 }
+TC15(){
+echo "Erase wifi credentials"
+if [ $# -eq 0 ]; then
+python ../../aws/w2.py esp8266/control test:clrw >>$test_log
+testcase "check the logs from Izi: should show something" TC5
+fi
+}
+TC16(){
+echo "Test alarm / led override"
+if [ $# -eq 0 ]; then
+echo "the led should go purple, then red (alarm), then blue"
+cd ../../izi-server/color
+./set_led.sh esp8266 FF00FF >>$test_log
+sleep 1
+./set_alarm.sh esp8266 on   >>$test_log
+sleep 1
+echo "color should not change here"
+./set_led.sh esp8266 0000FF >>$test_log
+sleep 3
+echo "color should change now"
+./set_alarm.sh esp8266 off  >>$test_log
+cd ../../dev/izi8266
+testcase "result" TC5
+fi
+}
+
 
 ###############################
 timestamp(){

@@ -1,0 +1,204 @@
+/* Very basic example showing usage of access point mode and the DHCP server.
+
+   The ESP in the example runs a telnet server on 172.16.0.1 (port 23) that
+   outputs some status information if you connect to it, then closes
+   the connection.
+
+   This example code is in the public domain.
+*/
+#include <string.h>
+
+#include <espressif/esp_common.h>
+#include <esp/uart.h>
+#include <FreeRTOS.h>
+#include <task.h>
+#include <queue.h>
+#include <dhcpserver.h>
+
+#include <lwip/api.h>
+
+#include "izi8266.h"
+
+
+#define AP_SSID "IZI-3615"
+#define AP_PSK "espopenrtos"
+
+#define TELNET_PORT 23
+
+extern int wifi_alive;
+
+int wait_wifi_connection() {
+    uint8_t status = 0;
+    uint8_t retries = 60;
+
+    IDEB printf("%s: started -", __func__);
+    IDEB print_mem_status("");
+
+    IDEB printf("%s: Connecting to WiFi\n", __func__);
+    sdk_wifi_set_opmode (STATION_MODE);
+    sdk_wifi_station_set_auto_connect(1);
+
+    do {
+        vTaskDelay(1000 / portTICK_RATE_MS);
+        status = sdk_wifi_station_get_connect_status();
+        IDEB printf("%s: status = %d\n", __func__, status);
+        if (status == STATION_WRONG_PASSWORD) {
+            IERR printf("WiFi: wrong password\n");
+            break;
+        } else if (status == STATION_NO_AP_FOUND) {
+            IERR printf("WiFi: AP not found\n");
+            break;
+        } else if (status == STATION_CONNECT_FAIL) {
+            IERR printf("WiFi: connection failed\n");
+            break;
+        }
+        --retries;
+    } while ((status != STATION_GOT_IP) && (retries));
+
+    // are we connected ?
+    if ((status = sdk_wifi_station_get_connect_status())
+            == STATION_GOT_IP) {
+        if (wifi_alive == 0) {
+            IDEB printf("WiFi: Connected\n");
+            wifi_alive = 1;
+        }
+    }
+
+    printf("%s: exit -", __func__);
+    print_mem_status(NULL);
+    return wifi_alive;
+}
+
+void goto_ap_mode() {
+    sdk_wifi_set_opmode(SOFTAP_MODE);
+    struct ip_info ap_ip;
+    IP4_ADDR(&ap_ip.ip, 172, 16, 0, 1);
+    IP4_ADDR(&ap_ip.gw, 0, 0, 0, 0);
+    IP4_ADDR(&ap_ip.netmask, 255, 255, 0, 0);
+    sdk_wifi_set_ip_info(1, &ap_ip);
+
+    struct sdk_softap_config ap_config = {
+        .ssid = AP_SSID,
+        .ssid_hidden = 0,
+        .channel = 3,
+        .ssid_len = strlen(AP_SSID),
+        .authmode = AUTH_WPA_WPA2_PSK,
+        .password = AP_PSK,
+        .max_connection = 3,
+        .beacon_interval = 100,
+    };
+    sdk_wifi_softap_set_config(&ap_config);
+
+    ip_addr_t first_client_ip;
+    IP4_ADDR(&first_client_ip, 172, 16, 0, 2);
+    dhcpserver_start(&first_client_ip, 4);
+}
+
+void receive_config() {
+
+    struct netconn *nc = netconn_new (NETCONN_TCP);
+    if(!nc) {
+      IERR printf("%s: Failed to allocate socket\n",__func__);
+      return;
+    }
+    netconn_bind(nc, IP_ADDR_ANY, TELNET_PORT);
+    netconn_listen(nc);
+
+    struct netconn *client = NULL;
+    err_t err = netconn_accept(nc, &client);
+
+    if ( err != ERR_OK ) {
+      if(client)
+	netconn_delete(client);
+        IERR printf("%s: Failed to accepti socket\n",__func__);
+        return;
+    }
+
+    ip_addr_t client_addr;
+    uint16_t port_ignore;
+    netconn_peer(client, &client_addr, &port_ignore);
+
+    char buf[80];
+    snprintf(buf, sizeof(buf), "Uptime %d seconds\r\n",
+	     xTaskGetTickCount()*portTICK_RATE_MS/1000);
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+    snprintf(buf, sizeof(buf), "Free heap %d bytes\r\n", (int)xPortGetFreeHeapSize());
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+    snprintf(buf, sizeof(buf), "Your address is %d.%d.%d.%d\r\n\r\n",
+             ip4_addr1(&client_addr), ip4_addr2(&client_addr),
+             ip4_addr3(&client_addr), ip4_addr4(&client_addr));
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    struct netbuf *nbuf=NULL;
+    int dest=0,d=0;
+    struct sdk_station_config c;
+    memset(&c,0,sizeof(struct sdk_station_config));
+
+    // receive data until we are happy
+    while((netconn_recv(client, &nbuf)) == ERR_OK) {
+        do {
+            char *data;
+            uint16_t len;
+
+            // obtain a pointer to the data in the fragment
+            netbuf_data(nbuf, (void**)&data, &len);
+
+if (len==24) continue;
+            // move data to where it belongs
+            for (int i=0;i<len;i++) {
+                if (data[i]=='\n') { dest++; d=0; continue;}
+                else if (data[i]<32)  continue;
+                else if (data[i]>127) continue;
+                switch (dest) {
+                    case 0: c.ssid[d++]    =data[i]; break;
+                    case 1: c.password[d++]=data[i]; break;
+                    case 2: dest=3; break;
+                }
+            }
+        } while(netbuf_next(nbuf) >= 0);
+        netbuf_delete(nbuf);
+
+        if (dest==3) break;
+    }
+
+
+    //netconn_close(conn);
+    netconn_delete(client);
+
+    // set config, reboot
+    sdk_wifi_set_opmode (STATION_MODE);
+    sdk_wifi_station_set_auto_connect(1);
+    sdk_wifi_station_set_config(&c);
+
+}
+
+void tskapmode (void *pvParameters) {
+    goto_ap_mode();
+    receive_config();
+    vTaskDelay(10000 / portTICK_RATE_MS);
+    sdk_system_restart();
+}
+
+void getconfig_ap_mode(void) {
+    IDEB printf("%s: started\n", __func__);
+
+    xTaskCreate(tskapmode, (signed char *)"tskapmode", 512, NULL, 2, NULL);
+    vTaskDelay(portMAX_DELAY); // never coming back without a reboot 
+}
+
+void init_wifi() {
+    // do we have a valid config ?
+    // if yes, try it. if not go to AP mode
+    // trying credentials
+    // if invalid or connection unsuccesful, go to AP mode
+    struct sdk_station_config *config;
+    config = pvPortMalloc(sizeof(struct sdk_station_config));
+    sdk_wifi_station_get_config(config);
+    if ((config->ssid[0]==0) || (config->ssid[0]==0xff)) {
+        getconfig_ap_mode();
+    } else {
+        if (!wait_wifi_connection())
+            getconfig_ap_mode();
+    }
+    vPortFree(config);
+}

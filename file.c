@@ -24,15 +24,7 @@
 #include <esplibs/libmain.h>
 
 // check TCP_WND value
-#ifndef TCP_WND
- #error TCP_WND shall be defined to TCP_MSS*2
-#else
- #if !(TCP_WND == TCP_MSS*2)
-  #error TCP_WND shall be defined to TCP_MSS*2
- #else
-  //#pragma message "TCP_WND properly defined"
- #endif
-#endif
+_Static_assert(TCP_WND==TCP_MSS*2, "TCP_WND shall be defined to TCP_MSS*2");
 
 static xQueueHandle download_queue;
 typedef struct {

@@ -11,8 +11,6 @@
 #include <queue.h>
 #include <semphr.h>
 
-#include <ssid_config.h>
-
 #include <espressif/esp_system.h>
 #include <espressif/esp_wifi.h>
 #include <espressif/esp_sta.h>
@@ -38,7 +36,6 @@
 
 
 // program const
-
 #define TADA_FILE_NAME "tada.wav"
 
 
@@ -47,6 +44,7 @@
 volatile int wifi_alive = 0;
 extern void tskmqttinit(void *pvParameters);
 extern void tskmqttloop(void *pvParameters);
+extern void init_wifi();
 
 void  test_file_task(void* pvParameters)
 {
@@ -132,66 +130,19 @@ void topic_received(MessageData *md) {
           p[j]=pvPortMalloc(m);
           printf("[%2d] alloc of %4d ",j,m);
           if (!p[j]) { printf("failed\n");        m=m/2; if(m==128) break;}
-          else       { printf("ok at %x\n",p[j]); j++;  }
+          else       { printf("ok at %x\n",(int)p[j]); j++;  }
         }
         for (int k=0;k<j;k++) vPortFree(p[k]);
+    } else if (!strncmp(message->payload, "test:clrw", 9)) {
+        struct sdk_station_config c;
+        memset(&c,0,sizeof(struct sdk_station_config));
+        sdk_wifi_station_set_config(&c);
     } else {
         postfor_publish("unknown command");
         IERR printf("Error: unknown command\n");
     }
 }
 
-static void wifi_task(void *pvParameters) {
-    uint8_t status = 0;
-    uint8_t retries = 30;
-    struct sdk_station_config config = { .ssid = WIFI_SSID, .password = WIFI_PASS, };
-
-    printf("%s: started -", __func__);
-    print_mem_status("");
-
-    printf("%s: Connecting to WiFi\n", __func__);
-    sdk_wifi_set_opmode (STATION_MODE);
-    sdk_wifi_station_set_config(&config);
-
-    while (!wifi_alive) {
-
-        while ((status != STATION_GOT_IP) && (retries)) {
-            status = sdk_wifi_station_get_connect_status();
-            printf("%s: status = %d\n", __func__, status);
-            if (status == STATION_WRONG_PASSWORD) {
-                IERR printf("WiFi: wrong password\n");
-                break;
-            } else if (status == STATION_NO_AP_FOUND) {
-                IERR printf("WiFi: AP not found\n");
-                break;
-            } else if (status == STATION_CONNECT_FAIL) {
-                IERR printf("WiFi: connection failed\n");
-                break;
-            }
-            vTaskDelay(1000 / portTICK_RATE_MS);
-            --retries;
-        }
-
-        while ((status = sdk_wifi_station_get_connect_status())
-                == STATION_GOT_IP) {
-            if (wifi_alive == 0) {
-                IDEB printf("WiFi: Connected\n");
-                wifi_alive = 1;
-                // will cause loop to end
-break;
-            }
-            vTaskDelay(500 / portTICK_RATE_MS);
-        }
-break;
-        wifi_alive = 0;
-        IERR printf("WiFi: disconnected\n");
-        vTaskDelay(1000 / portTICK_RATE_MS);
-    }
-
-    printf("%s: exit -", __func__);
-    print_mem_status(NULL);
-    vTaskDelete(NULL);
-}
 
 void tsklauncher(void *pvParameters) {
     printf("%s: started -",__func__);
@@ -204,17 +155,21 @@ void tsklauncher(void *pvParameters) {
 // init wifi
 //    if (xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 180, NULL, PRIO_WIFI, NULL)
 //       !=pdPASS) printf("Error in creating task");
-wifi_alive=1;
+    init_wifi();
 // wait for wifi to connect and exit
     vTaskDelay(6000 / portTICK_RATE_MS);
 // init mqtt
+#ifndef DEBUG_AUDIO
     if (xTaskCreate(&tskmqttinit, (int8_t *) "tskmqttinit", 1536, NULL, PRIO_MQTT, NULL)
        !=pdPASS) printf("Error in creating task");
+#endif
 // wait for mqtt to be initialized and exit
     vTaskDelay(20000 / portTICK_RATE_MS);
 
+#ifndef DEBUG_AUDIO
     if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop", 300, NULL, PRIO_MQTT, NULL)
        !=pdPASS) printf("Error in creating task");
+#endif
 
     init_waldo();
 
@@ -242,10 +197,19 @@ wifi_alive=1;
 
         if (!(tick%TICK_5_SECONDS)) {
             //check wifi status
+        //while ((status = sdk_wifi_station_get_connect_status())
+        //        == STATION_GOT_IP) {
+#ifdef DEBUG_AUDIO
+request_playback(TADA_FILE_NAME);
+#endif
         }
 
         if (!(tick%TICK_1_MINUTE)) {
             IDEB print_mem_status(__func__);
+#ifdef DEBUG_AUDIO
+extern int dma_isr_counter;
+printf ("ws2812 dma counter: %d\n",dma_isr_counter);
+#endif
         }
 
         if (!(tick%TICK_10_MINUTES)) {

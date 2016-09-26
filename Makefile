@@ -1,5 +1,5 @@
 PROGRAM=izi8266
-EXTRA_COMPONENTS = extras/i2s_dma extras/paho_mqtt_c extras/mbedtls extras/spiffs extras/ws2812_i2s
+EXTRA_COMPONENTS = extras/i2s_dma extras/paho_mqtt_c extras/mbedtls extras/spiffs extras/ws2812_i2s extras/dhcpserver
 FLASH_SIZE = 32
 
 

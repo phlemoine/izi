@@ -1541,3 +1541,293 @@ TC11 FAILED formmatiing ok, but monitoring happends at same time and got a used 
 Sat Sep 24 17:25:46 UTC 2016
 commit eaf9f58efc6810fc50867d462b3b6555740d3152
 TC14 PASSED
+
+Sat Sep 24 17:37:17 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC14 PASSED
+
+Sat Sep 24 17:40:44 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC13 PASSED
+
+Sat Sep 24 17:41:03 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC12 PASSED
+
+Sat Sep 24 17:42:43 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+
+Sun Sep 25 04:16:34 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 04:17:45 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 04:18:35 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC13 PASSED
+
+Sun Sep 25 05:20:43 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 05:20:56 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC10 PASSED
+
+Sun Sep 25 08:04:00 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 08:06:41 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 17:12:32 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC13 PASSED
+
+Sun Sep 25 17:26:22 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC2 FAILED crash
+
+Sun Sep 25 17:27:10 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 17:27:19 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC10 PASSED
+
+Sun Sep 25 17:30:15 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC2 FAILED crash caused by audio/dma debug code in dma start
+
+Sun Sep 25 17:38:04 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC13 PASSED
+
+Sun Sep 25 18:11:37 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC12 FAILED crash due to debug mode requiring larger stack
+
+Sun Sep 25 18:15:31 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC12 PASSED
+
+Sun Sep 25 18:17:12 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC12 PASSED
+
+Sun Sep 25 18:19:23 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 FAILED mem alloc
+
+Sun Sep 25 18:23:03 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 18:24:29 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 18:24:35 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 18:24:39 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 18:25:35 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 18:25:54 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 18:25:57 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 18:26:04 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 18:26:16 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 19:07:08 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:07:28 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:07:43 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:08:02 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:08:21 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:08:25 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:08:30 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:08:34 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:08:38 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:08:42 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:11:38 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:11:59 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 19:12:20 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 FAILED quality
+
+Sun Sep 25 19:12:31 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:12:34 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:12:38 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:14:33 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 19:14:50 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 19:18:50 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 19:18:54 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 19:18:58 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 19:19:02 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 inconclusive
+
+Sun Sep 25 19:19:06 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC1 PASSED
+
+Sun Sep 25 19:19:56 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC14 PASSED
+
+Sun Sep 25 19:22:03 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC14 PASSED
+
+Sun Sep 25 19:25:42 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC14 PASSED
+
+Sun Sep 25 19:36:03 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC14 PASSED
+
+Sun Sep 25 19:37:47 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC14 PASSED
+
+Sun Sep 25 19:42:44 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 19:43:02 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+
+Sun Sep 25 19:45:21 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 19:47:16 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 19:47:56 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 19:48:24 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 19:48:40 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 19:49:12 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Sun Sep 25 19:49:55 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC14 PASSED
+
+Sun Sep 25 19:52:45 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC14 PASSED
+
+Sun Sep 25 19:54:12 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC14 PASSED
+
+Sun Sep 25 20:06:37 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC10 PASSED
+
+Mon Sep 26 00:53:44 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC7 PASSED
+
+Mon Sep 26 02:54:04 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC5 PASSED
+
+Mon Sep 26 02:54:12 UTC 2016
+commit 2d39ea99797c332f8f3a0ad24d51cc00bfdc48d8
+TC10 PASSED

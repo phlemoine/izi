@@ -21,12 +21,23 @@ critical features
   file system cleanup when a new file cannot be downloaded
   handle certificate provisioning
   AP configuration
+    send version number in rwquest to phone
+    update phone app with new protocol (sftp->socket)
+    make sure it waits for 60 scs before coneting
+    do not publish if wifi is down
+    switch leds on:
+        solid blue when config mode is on,
+        light blue when connection failed and re-config mode is started
   OTA
 
 critical bugs
   audio quality is real crap
       looks like waldo opens uart when not allowed, impacting audio
       look at i2s clock dividers
+      use test app to test stereo mode/2 channels and see if its better than when using izi
+      use test app to see audio quality with 1024 buffers
+      if last block, reset mext pointr to null and datalen to actual lenght
+      use test app to chck if codec accepts >16 bits
   writing to file system takes too long after 700k
   wifi stack crashes when wifi has never been configured
   IZI and waldo go crazy with cava/endS... check either debounce for intr or timeout...
@@ -60,3 +71,4 @@ memory optimization
       #define PUB_QUEUE_SIZE 10   <-- reduced to 8
       #define PUB_MSG_MAX_SIZE 50 <-- reduced to 30
   all #define in izi.h
+  malloc buffer for waldo, file download, wifi cfg in launcher
