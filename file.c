@@ -33,9 +33,10 @@ typedef struct {
 } download_queue_item_t;
 
 extern spiffs fs;
+extern uint8_t wifi_alive;
 
 // code
-bool file_exist(char* filename)
+bool file_exists(char* filename)
 {
   int f = open(filename, O_RDONLY);
   if (f<0) return false;
@@ -73,14 +74,15 @@ void print_fs_info(const char *s)
   IDEB printf("file system: total:%d, used:%d\n",total,used);
 }
 
-//download file
+//request to download file
 //
 bool request_download(char* filename) {
     return request_download_cb(filename,NULL);
 }
 bool request_download_cb(char* filename, void* cb) {
-    IDEB printf("%s: request to download file %s\n",__func__,filename);
     download_queue_item_t item;
+
+    IDEB printf("%s: request to download file %s\n",__func__,filename);
     memcpy(item.filename,filename,FILE_NAME_SIZE);
     item.callback=cb;
     if (xQueueSend(download_queue, (void *) &item, 0) == pdFALSE) {
@@ -89,20 +91,26 @@ bool request_download_cb(char* filename, void* cb) {
     }
     return true;
 }
-int download_file( char* host, char* path, char* file) {
+
+//download file
+//
+int open_and_connect_socket(char* host, char* path, char* file) {
+    uint8_t failures=0;
+    int s=-1,err;
+    struct addrinfo *res=NULL;
+    char* req=NULL;
+    const struct addrinfo hints = {
+        .ai_family = PF_INET,
+        .ai_socktype = SOCK_STREAM,
+    };
+
+    req=IZI_MALLOC(HTTTP_REQ_BUF_SIZE);
+
     IDEB printf ("%s: Download file %s\n",__func__,file);
-int failures=0;
-    int s;
 
-    while(1) {
-        const struct addrinfo hints = {
-            .ai_family = PF_INET,
-            .ai_socktype = SOCK_STREAM,
-        };
-        struct addrinfo *res;
-
+    while (wifi_alive && failures<=10) {
         IDEB2 printf("%s: Running DNS lookup for %s...\n", __func__, host);
-        int err = getaddrinfo(host, WEB_PORT, &hints, &res);
+        err = getaddrinfo(host, WEB_PORT, &hints, &res);
 
         if(err != 0 || res == NULL) {
             IERR printf("DNS lookup failed err=%d res=%p\n", err, res);
@@ -124,8 +132,8 @@ int failures=0;
             failures++;
             continue;
         }
-
         IDEB2 printf("... allocated socket\n");
+
         if(connect(s, res->ai_addr, res->ai_addrlen) != 0) {
             lwip_close(s);
             freeaddrinfo(res);
@@ -134,12 +142,10 @@ int failures=0;
             failures++;
             continue;
         }
-
         IDEB2 printf("... socket connected\n");
         freeaddrinfo(res);
 
-        char req[200];
-        snprintf(req,200,
+        snprintf(req,HTTTP_REQ_BUF_SIZE,
             "GET %s%s HTTP/1.1\r\n"
             "Host: %s:%s\r\n\r\n",
             path,file,host,WEB_PORT);
@@ -155,17 +161,24 @@ int failures=0;
         break;
     }
 
-        print_mem_status(__func__);
+    IZI_FREE(req);
+    IDEB print_mem_status(__func__);
 
+    return s;
+}
+
+int get_file_and_write(int s, char* file) {
 #ifdef DEBUG_FILE_SYSTEM_SLOW
 #define SOCKET_RECV_BUF_SIZE 1024  // compiler will warn about redefinition
 #endif
-        int testmode=(!strncmp(file,TEST_FILE_NAME,TEST_FILE_NAME_LEN));
-//sdk_system_overclock();
+        uint8_t testmode=(!strncmp(file,TEST_FILE_NAME,TEST_FILE_NAME_LEN));
         int fdw = -1;
-        static char recv_buf[SOCKET_RECV_BUF_SIZE];
-        int wav_header_found=0,i;
-        int r,w=0,rr=0;
+        char* recv_buf=NULL;
+        uint8_t wav_header_found=0;
+        int i,r,w=0,rr=0;
+
+        recv_buf = IZI_MALLOC(SOCKET_RECV_BUF_SIZE);
+//sdk_system_overclock();
         do {
             r = lwip_read(s, recv_buf, SOCKET_RECV_BUF_SIZE-1);
             rr+=r;
@@ -187,8 +200,9 @@ int failures=0;
                         IDEB printf("fdw=%d\n",fdw);
                         if (fdw<0) {
                             IERR printf("Cannot open file for creation (%s)\n",file);
-                            IERR printf(file_exist(file)?"File exists\n":"File did NOT exist\n");
+                            IERR printf(file_exists(file)?"File exists\n":"File did NOT exist\n");
                             lwip_close(s);
+                            IZI_FREE(recv_buf);
                             return fdw;
                         }
                     }
@@ -214,6 +228,7 @@ taskYIELD();
 
         close(fdw);
         lwip_close(s);
+        IZI_FREE(recv_buf);
 //sdk_system_restoreclock();
 
         if ( (r>=0) && (w>0) )
@@ -221,6 +236,15 @@ taskYIELD();
         else
           return -1;
 }
+
+int download_file( char* host, char* path, char* file) {
+    int s;
+
+    s=open_and_connect_socket(host, path, file);
+    if (s<=0) return -2;
+    return get_file_and_write(s,file);
+}
+
 void tskdownload(void* pvParameters) {
   IDEB printf("%s: started -",__func__);
   IDEB print_mem_status("");
@@ -250,7 +274,7 @@ void init_download() {
 #ifdef DEBUG_FILE_SYSTEM_SLOW
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 560, NULL, PRIO_DOWNLOAD, NULL);
 #else
-    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 360, NULL, PRIO_DOWNLOAD, NULL);
+    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 270, NULL, PRIO_DOWNLOAD, NULL);
 #endif
 }
 void init_filesystem() {

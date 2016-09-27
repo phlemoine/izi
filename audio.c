@@ -25,9 +25,9 @@
 #include "file.h"
 #include "hardware.h"
 
-#define DMA_BUFFER_SIZE         2048
-#define MAX_DMA_QUEUE_SIZE          8
-#define MIN_DMA_QUEUE_SIZE          3
+#define DMA_BUFFER_SIZE        1024// 2048
+#define MAX_DMA_QUEUE_SIZE          16//8
+#define MIN_DMA_QUEUE_SIZE         6// 3
 
 static xQueueHandle playback_queue;
 
@@ -45,7 +45,6 @@ uint8_t file_buf[DMA_BUFFER_SIZE/2];
 #endif
 
 //audio wav player
-
 /**
  * Create a circular list of DMA descriptors
  */
@@ -53,7 +52,7 @@ void clear_descriptors_list()
 {
     for (int i = 0; i < MAX_DMA_QUEUE_SIZE; i++)
     {
-        if (dma_block_list[i].buf_ptr) vPortFree(dma_block_list[i].buf_ptr);
+        if (dma_block_list[i].buf_ptr) IZI_FREE(dma_block_list[i].buf_ptr);
         dma_block_list[i].buf_ptr=NULL;
     }
 }
@@ -71,7 +70,7 @@ static inline bool init_descriptors_list()
         dma_block_list[i].datalen = DMA_BUFFER_SIZE;
         dma_block_list[i].blocksize = DMA_BUFFER_SIZE;
         dma_block_list[i].next_link_ptr = &dma_block_list[i+1];
-        dma_block_list[i].buf_ptr = pvPortMalloc(DMA_BUFFER_SIZE);
+        dma_block_list[i].buf_ptr = IZI_MALLOC(DMA_BUFFER_SIZE);
         if (dma_block_list[i].buf_ptr == NULL) {
             if (i<MIN_DMA_QUEUE_SIZE) {
               IERR printf("alloc failed: allocated %d, min is %d \n",i,MIN_DMA_QUEUE_SIZE);
@@ -82,10 +81,10 @@ static inline bool init_descriptors_list()
               break;
             }
         } else {
-            IDEB2 printf("alloc ok: %d -",i);
+            IDEB2 printf("alloc ok: %d - %x",i,(int)dma_block_list[i].buf_ptr);
             IDEB2 print_mem_status("");
         }
-        memset(dma_block_list[i].buf_ptr, 0, DMA_BUFFER_SIZE);
+        memset(dma_block_list[i].buf_ptr, 0x01, DMA_BUFFER_SIZE);
     }
     IDEB printf("alloc ok %d DMA blocks -",max);
     IDEB print_mem_status("");
@@ -128,6 +127,7 @@ static bool play_data(int fd, int chan)
 {
     uint8_t *curr_dma_buf;
 
+    //IDEB2 printf("%s: tick: %d\n",__func__,xTaskGetTickCount());
     // Get a free block from the DMA queue. This call will suspend the task
     // until a free block is available in the queue.
     if (xQueueReceive(dma_queue, &curr_dma_buf, portMAX_DELAY) == pdFALSE) {
@@ -142,13 +142,18 @@ static bool play_data(int fd, int chan)
     {
 #if REUSE_DMA_BUF
         int read_bytes = read(fd, curr_dma_buf, DMA_BUFFER_SIZE/2);
+/*
         IDEB2 printf("read_bytes=%d, buf[10]=%x%x%x%x%x%x%x%x%x%x\n",read_bytes,
                      curr_dma_buf[0],curr_dma_buf[1],curr_dma_buf[2],curr_dma_buf[3],curr_dma_buf[4],
                      curr_dma_buf[5],curr_dma_buf[6],curr_dma_buf[7],curr_dma_buf[8],curr_dma_buf[9]);
+*/
         if (read_bytes<=0) return false;
         for (int i=DMA_BUFFER_SIZE/2-2; i>=0; i-=2) {
           curr_dma_buf[i*2]  =curr_dma_buf[i];
           curr_dma_buf[i*2+1]=curr_dma_buf[i+1];
+//          curr_dma_buf[i*2]=0;
+//          curr_dma_buf[i*2]=0;
+
 /*
  * enabling this code makes sound cracking
           curr_dma_buf[i*2+2]=curr_dma_buf[i];
@@ -172,9 +177,6 @@ static bool play_data(int fd, int chan)
         int read_bytes = read(fd, curr_dma_buf, DMA_BUFFER_SIZE);
         if (read_bytes<=0) return false;
     }
-//TODO : see if this can be moved to before calling the function. otherwise , call it only when needed
-    hardware_audio_amp_on();
-
     return true;
 }
 
@@ -190,11 +192,11 @@ int playback_wav(char *filename) {
     int read_bytes = read(fdr, &wav_header, sizeof(dumb_wav_header_t));
     IDEB2 printf("read bytes:%d\n",read_bytes);
     if (read_bytes<=0) {
-        printf("%s: cannot read file ! that happened with build option, read is used in lwip and spiffs\n",__func__);
+        IERR printf("%s: cannot read file ! that happened with build option, read is used in lwip and spiffs\n",__func__);
         return read_bytes;
     }
 
-    IDEB{
+    IDEB2{
     printf("Number of channels: %d\n", wav_header.num_channels);
     printf("Bits per sample: %d\n", wav_header.bits_per_sample);
     printf("Sample rate: %d\n", wav_header.sample_rate);
@@ -223,9 +225,12 @@ int playback_wav(char *filename) {
     }
     // init dma and i2s port
     i2s_clock_div_t clock_div = i2s_get_clock_div(wav_header.sample_rate * 2 * 16);
-    IDEB printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
+    IDEB2 printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
     i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};
     i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
+    i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
+    hardware_audio_amp_on();
+    vTaskDelay(200 / portTICK_RATE_MS);
     underrun_counter = 0;
 //sdk_system_update_cpu_freq(160);
 //vTaskSuspendAll (); <-- WDT
@@ -273,14 +278,15 @@ void tskplaywav(void *pvParameters) {
   while (xQueueReceive(playback_queue, filename, portMAX_DELAY ) == pdTRUE) {
 
     IDEB print_mem_status(__func__);
-    if (!file_exist(filename))
+    if (!file_exists(filename))
     {
         request_download_cb(filename,playback_wav);
         IDEB printf("%s: File %s download requested\n",__func__,filename);
     }
     else
     {
-        IDEB printf("%s: play %s\n",__func__,filename);
+        IDEB print_mem_status(__func__);
+        IDEB2 printf("%s: play %s\n",__func__,filename);
         playback_wav(filename);
 #ifdef DEBUG_FILE_SYSTEM_SLOW
 delete_file(filename);

@@ -1,5 +1,5 @@
 #!/bin/bash
-NUM_TC=16
+NUM_TC=17
 test_log=/dev/null
 test_report=test/test_report.txt
 testcase() {
@@ -37,7 +37,7 @@ fi
 TC3(){
 echo "listen..."
 if [ $# -eq 0 ]; then
-./test/download.sh >>$test_log
+./test/download.sh play >>$test_log
 testcase "did you hear the message ?" TC3
 fi
 }
@@ -130,25 +130,32 @@ TC15(){
 echo "Erase wifi credentials"
 if [ $# -eq 0 ]; then
 python ../../aws/w2.py esp8266/control test:clrw >>$test_log
-testcase "check the logs from Izi: should show something" TC5
+testcase "check the logs from Izi: should show something" TC15
 fi
 }
 TC16(){
 echo "Test alarm / led override"
 if [ $# -eq 0 ]; then
-echo "the led should go purple, then red (alarm), then blue"
+echo "the led should go purple, then red (alarm), then gold"
 cd ../../izi-server/color
 ./set_led.sh esp8266 FF00FF >>$test_log
 sleep 1
 ./set_alarm.sh esp8266 on   >>$test_log
 sleep 1
 echo "color should not change here"
-./set_led.sh esp8266 0000FF >>$test_log
+./set_led.sh esp8266 DAA520 >>$test_log
 sleep 3
 echo "color should change now"
 ./set_alarm.sh esp8266 off  >>$test_log
 cd ../../dev/izi8266
-testcase "result" TC5
+testcase "result" TC16
+fi
+}
+TC17(){
+echo "Download file to FS"
+if [ $# -eq 0 ]; then
+./test/download.sh dwlf >>$test_log
+testcase "check the logs from Izi: should show a file being downloadded" TC17
 fi
 }
 

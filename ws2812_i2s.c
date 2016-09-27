@@ -51,7 +51,7 @@ void tskws2812 (void *pvParameters)
     vTaskDelete(NULL);
 }
 
-bool ws2812_control_color(unsigned char* col)
+bool ws2812_control_color(char* col)
 {
     ws2812_pixel_t colour = {0, 0, 0};
     switch (*col)
@@ -70,6 +70,8 @@ bool ws2812_control_color(unsigned char* col)
       colour.red=0xff; colour.green=127; colour.blue=80;    break;
     case 'y'://WS2812_YELLOW
       colour.red=0xff; colour.green=0xff; break;
+    case 'Y'://WS2812_LIGHT YELLOW
+      colour.red=0x7f; colour.green=0x7f; break;
     case 'p'://WS2812_PURPLE
       colour.red=0xff; colour.blue=0xff;  break;
     case 'o'://WS2812_ORANGE
@@ -96,7 +98,7 @@ bool ws2812_control_color(unsigned char* col)
     return true;
 }
 
-bool ws2812_control_rgb(unsigned char* c)
+bool ws2812_control_rgb(char* c)
 {
   // c should be 0xrrggbb
   // 0 30
@@ -126,7 +128,7 @@ bool ws2812_control_rgb(unsigned char* c)
 void init_ws2812(void)
 {
     vSemaphoreCreateBinary(semaphore_ws2812);
-    xSemaphoreTake(semaphore_ws2812, portMAX_DELAY); // really ??
+    xSemaphoreTake(semaphore_ws2812, 0); // really ??
     // launch task
 #ifdef DEBUG_AUDIO
     xTaskCreate(&tskws2812, (signed char *)"tskws2812", 300, NULL, PRIO_WS2812, NULL);

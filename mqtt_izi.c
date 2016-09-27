@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <esplibs/libmain.h>
 #include <espressif/esp_system.h>
 #include <espressif/esp_wifi.h>
 #include <espressif/esp_sta.h>
@@ -24,13 +25,13 @@
 #endif
 
 extern void topic_received(MessageData *md);
-extern int wifi_alive;
+extern uint8_t wifi_alive;
 
 /* certs, key, and endpoint */
 extern char *ca_cert, *client_endpoint, *client_cert, *client_key;
 
 // mqtt stack
-volatile int ssl_reset;
+volatile uint8_t ssl_reset;
 static SSLConnection _ssl_conn;
 static SSLConnection *ssl_conn=&_ssl_conn;
 MQTTClient client;
@@ -105,17 +106,20 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
 }
 
 
-void tskmqttloop() {
+void tskmqttloop(void *pvParameters) {
 
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
 
-    MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
-
-    while (wifi_alive && !ssl_reset) {
+    while (!ssl_reset) {
 
         char msg[PUB_MSG_MAX_SIZE];
         while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
+            if (!wifi_alive) {
+                xQueueSendToBack(publish_queue, msg,0); //repost mess in q
+                vTaskDelay(20000 / portTICK_RATE_MS);
+                continue;
+            }
             IDEB print_mem_status(__func__);
             IDEB printf("%s: Publishing: %s\n",__func__, msg);
 
@@ -150,13 +154,15 @@ void tskmqttinit(void *pvParameters) {
     printf("%s: started -", __func__);
     print_mem_status("");
 
+    sdk_system_overclock();
+
     memset(&client, 0 , sizeof(MQTTClient));
     memset(mqtt_client_id, 0, sizeof(mqtt_client_id));
     strcpy(mqtt_client_id, "ESP-");
     get_my_id(mqtt_client_id+4);
     IDEB printf("Connecting with MQTT client id = %s\n",mqtt_client_id);
 
-    while (1) {
+    for(;;) {
         if (!wifi_alive) {
             vTaskDelay(1000 / portTICK_RATE_MS);
             continue;
@@ -200,6 +206,10 @@ void tskmqttinit(void *pvParameters) {
         IDEB printf("MQTT: Connected\n");
         break;
     }
+
+    MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
+
+    sdk_system_restoreclock();
 
     IDEB printf("%s: exit -", __func__);
     IDEB print_mem_status(NULL);

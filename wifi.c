@@ -16,16 +16,23 @@
 #include <dhcpserver.h>
 
 #include <lwip/api.h>
+#include "fcntl.h"
+#include "unistd.h"
 
 #include "izi8266.h"
+#include "ws2812_i2s.h"
 
-
+// program const
 #define AP_SSID "IZI-3615"
 #define AP_PSK "espopenrtos"
-
 #define TELNET_PORT 23
+#define COLOR_LOST_CONFIG    "d"
+#define COLOR_INVALID_CONFIG "b"
+#define COLOR_CONNECTING_ON  "y"
+#define COLOR_CONNECTING_OFF "Y"
+#define COLOR_CONNECTED      "g"
 
-extern int wifi_alive;
+volatile uint8_t wifi_alive = 0;
 
 int wait_wifi_connection() {
     uint8_t status = 0;
@@ -39,6 +46,7 @@ int wait_wifi_connection() {
     sdk_wifi_station_set_auto_connect(1);
 
     do {
+        ws2812_control_color((retries%2)?COLOR_CONNECTING_ON:COLOR_CONNECTING_OFF);
         vTaskDelay(1000 / portTICK_RATE_MS);
         status = sdk_wifi_station_get_connect_status();
         IDEB printf("%s: status = %d\n", __func__, status);
@@ -59,6 +67,7 @@ int wait_wifi_connection() {
     if ((status = sdk_wifi_station_get_connect_status())
             == STATION_GOT_IP) {
         if (wifi_alive == 0) {
+            ws2812_control_color(COLOR_CONNECTED);
             IDEB printf("WiFi: Connected\n");
             wifi_alive = 1;
         }
@@ -119,6 +128,9 @@ void receive_config() {
     netconn_peer(client, &client_addr, &port_ignore);
 
     char buf[80];
+    snprintf(buf, sizeof(buf), "Version %s\r\n",
+	     IZI_VERSION);
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
     snprintf(buf, sizeof(buf), "Uptime %d seconds\r\n",
 	     xTaskGetTickCount()*portTICK_RATE_MS/1000);
     netconn_write(client, buf, strlen(buf), NETCONN_COPY);
@@ -133,6 +145,7 @@ void receive_config() {
     int dest=0,d=0;
     struct sdk_station_config c;
     memset(&c,0,sizeof(struct sdk_station_config));
+    memset(buf,0,sizeof(buf)); // reuse buf for temp code
 
     // receive data until we are happy
     while((netconn_recv(client, &nbuf)) == ERR_OK) {
@@ -152,7 +165,7 @@ if (len==24) continue;
                 switch (dest) {
                     case 0: c.ssid[d++]    =data[i]; break;
                     case 1: c.password[d++]=data[i]; break;
-                    case 2: dest=3; break;
+                    case 2: buf[d++]       =data[i]; break;
                 }
             }
         } while(netbuf_next(nbuf) >= 0);
@@ -164,6 +177,11 @@ if (len==24) continue;
 
     //netconn_close(conn);
     netconn_delete(client);
+
+    // store temp code in file
+    int fdw = open(TEMP_CODE_FILENAME, O_WRONLY|O_CREAT, 0);
+    write(fdw, buf, strlen(buf));
+    close(fdw);
 
     // set config, reboot
     sdk_wifi_set_opmode (STATION_MODE);
@@ -195,10 +213,13 @@ void init_wifi() {
     config = pvPortMalloc(sizeof(struct sdk_station_config));
     sdk_wifi_station_get_config(config);
     if ((config->ssid[0]==0) || (config->ssid[0]==0xff)) {
+        ws2812_control_color(COLOR_INVALID_CONFIG);
         getconfig_ap_mode();
     } else {
-        if (!wait_wifi_connection())
+        if (!wait_wifi_connection()) {
+            ws2812_control_color(COLOR_LOST_CONFIG); // we had a config, its lost
             getconfig_ap_mode();
+        }
     }
     vPortFree(config);
 }

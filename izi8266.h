@@ -27,6 +27,7 @@
 #define WALDO_MSG_QUEUE 10            // queue of MAX_WALDO_CALL_MSG
 #define MAX_WALDO_CALL_MSG 30
 #define MAX_RX_BUF MAX_WALDO_CALL_MSG // UART receive buffer
+#define HTTTP_REQ_BUF_SIZE 200
 
 // task priorities
 #define PRIO_PLAYER  1 // accesses sema_i2s_pins
@@ -45,8 +46,18 @@
 #define HOST_PATH    "/sampledir/"
 #define TEST_FILE_NAME    "test.txt" // <-- update next line too
 #define TEST_FILE_NAME_LEN 8 //  <-- update me if you update above
+#define TEMP_CODE_FILENAME "tmpcode.txt"
 
 //helpers
 void print_mem_status(const char* s);
+
+#if 1
+#define IZI_MALLOC pvPortMalloc
+#define IZI_FREE   vPortFree
+#else
+#define IZI_MALLOC malloc
+#define IZI_FREE   free
+#include <malloc.h>
+#endif
 
 #endif

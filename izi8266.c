@@ -21,9 +21,6 @@
 #include "fcntl.h"
 #include "unistd.h"
 
-#include "spiffs.h"
-#include "esp_spiffs.h"
-
 #include "i2s_dma/i2s_dma.h"
 
 #include "izi8266.h"
@@ -33,18 +30,16 @@
 #include "waldo.h"
 #include "hardware.h"
 #include "mqtt_izi.h"
+#include "wifi.h"
 
 
 // program const
-#define TADA_FILE_NAME "tada.wav"
+#define TADA_FILE_NAME "hllo.wav"
 
 
 
 
-volatile int wifi_alive = 0;
-extern void tskmqttinit(void *pvParameters);
-extern void tskmqttloop(void *pvParameters);
-extern void init_wifi();
+extern uint8_t wifi_alive;
 
 void  test_file_task(void* pvParameters)
 {
@@ -69,9 +64,23 @@ void report() {
     postfor_publish(msg);
 }
 
+void hello() {
+    char msg[PUB_MSG_MAX_SIZE]="hello";
+
+    int fdr;
+    if (file_exists(TEMP_CODE_FILENAME)) {
+        strcat(msg," xxxxxx"); //ensure 0 terminated string
+        fdr=open(TEMP_CODE_FILENAME,O_RDONLY);
+        read (fdr, msg+6,6);
+        close(fdr);
+    }
+
+    postfor_publish(msg);
+}
+
 void topic_received(MessageData *md) {
     MQTTMessage *message = md->message;//TODO save this..use macro
-    int i;
+    uint8_t i;
 
     IDEB printf("Received: ");
     for (i = 0; i < md->topic->lenstring.len; ++i)
@@ -94,32 +103,38 @@ void topic_received(MessageData *md) {
     } else if (!strncmp(message->payload, "blue off", 8)) {
         printf("Turning off blue LED\n");
         led_blue_off();
+
     } else if (!strncmp(message->payload+4, ".wav", 4)) {
         ((char*)message->payload)[8]=0;
         printf("Play %s\n",(char*)message->payload);
         request_playback(message->payload);
-    } else if (!strncmp(message->payload, "test:file", 9)) {
-        if (xTaskCreate(&test_file_task, (signed char *)"test_file_task", 150, NULL, PRIO_TEST, NULL)
-            !=pdPASS) printf("Error in creating task");
+    } else if (!strncmp(message->payload, "test:dwlf", 9)) {
+        *((char*)message->payload+message->payloadlen)=0;
+        request_download(message->payload+9);
     } else if (!strncmp(message->payload, "test:rgb", 8)) {
-        ws2812_control_rgb(((unsigned char*)(message->payload+8)));
+        ws2812_control_rgb(message->payload+8);
     } else if (!strncmp(message->payload, "test:col", 8)) {
-        ws2812_control_color(((unsigned char*)(message->payload+8)));
-    } else if (!strncmp(message->payload, "test:take", 9)) {
-        init_hardware(IZI_AUDIO); //for test, huh? audio init does nothing but take sema
-    } else if (!strncmp(message->payload, "test:give", 9)) {
-        init_hardware(IZI_OFF);   //for test, huh?
+        ws2812_control_color(message->payload+8);
     } else if (!strncmp(message->payload, "test:call", 9)) {
         *((char*)message->payload+message->payloadlen)=0;
-        call_waldo(((char*)(message->payload+9)));
-    } else if (!strncmp(message->payload, "test:rstw", 9)) {
-        reset_waldo();
-    } else if (!strncmp(message->payload, "test:rsti", 9)) {
-        sdk_system_restart();
+        call_waldo(message->payload+9);
     } else if (!strncmp(message->payload, "test:form", 9)) {
         format_fs();
     } else if (!strncmp(message->payload, "test:rept", 9)) {
         report();
+
+//test and maintenance commands
+    } else if (!strncmp(message->payload, "test:file", 9)) {
+        if (xTaskCreate(&test_file_task, (signed char *)"test_file_task", 150, NULL, PRIO_TEST, NULL)
+            !=pdPASS) printf("Error in creating task");
+    } else if (!strncmp(message->payload, "test:take", 9)) {
+        init_hardware(IZI_AUDIO); //for test, huh? audio init does nothing but take sema
+    } else if (!strncmp(message->payload, "test:give", 9)) {
+        init_hardware(IZI_OFF);   //for test, huh?
+    } else if (!strncmp(message->payload, "test:rstw", 9)) {
+        reset_waldo();
+    } else if (!strncmp(message->payload, "test:rsti", 9)) {
+        sdk_system_restart();
     } else if (!strncmp(message->payload, "test:ldon", 9)) {
         hardware_led_ctrl_on();
     } else if (!strncmp(message->payload, "test:ldof", 9)) {
@@ -132,11 +147,15 @@ void topic_received(MessageData *md) {
           if (!p[j]) { printf("failed\n");        m=m/2; if(m==128) break;}
           else       { printf("ok at %x\n",(int)p[j]); j++;  }
         }
-        for (int k=0;k<j;k++) vPortFree(p[k]);
+        for (i=0;i<j;i++) vPortFree(p[i]);
     } else if (!strncmp(message->payload, "test:clrw", 9)) {
-        struct sdk_station_config c;
-        memset(&c,0,sizeof(struct sdk_station_config));
-        sdk_wifi_station_set_config(&c);
+        struct sdk_station_config* c;
+        c=IZI_MALLOC(sizeof(struct sdk_station_config));
+        memset(c,0,sizeof(struct sdk_station_config));
+        sdk_wifi_station_set_config(c);
+        IZI_FREE(c);
+
+// huh, what?
     } else {
         postfor_publish("unknown command");
         IERR printf("Error: unknown command\n");
@@ -149,7 +168,7 @@ void tsklauncher(void *pvParameters) {
     print_mem_status("");
 
 // launch audio and wait for completion
-//    request_playback(TADA_FILE_NAME);
+    request_playback(TADA_FILE_NAME);
 //    vTaskDelay(5000 / portTICK_RATE_MS);
 
 // init wifi
@@ -191,14 +210,17 @@ void tsklauncher(void *pvParameters) {
 
         if (tick == 1) {
             // "register" to the system
-            postfor_publish("hello");
+            hello();
             report();
         }
 
         if (!(tick%TICK_5_SECONDS)) {
             //check wifi status
-        //while ((status = sdk_wifi_station_get_connect_status())
-        //        == STATION_GOT_IP) {
+            if (sdk_wifi_station_get_connect_status()
+                != STATION_GOT_IP) {
+                wifi_alive=0;
+                while (wait_wifi_connection()) {}
+            }
 #ifdef DEBUG_AUDIO
 request_playback(TADA_FILE_NAME);
 #endif
@@ -244,7 +266,7 @@ void user_init(void) {
     IDEB print_mem_status(__func__);
 
 // init tasks
-    xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 170, NULL, PRIO_LAUNCHER, NULL);
+    xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 200, NULL, PRIO_LAUNCHER, NULL);
 }
 void sdk_user_rf_pre_init(void)
 {

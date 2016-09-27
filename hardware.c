@@ -7,6 +7,7 @@
 #include <esp/uart.h>
 #include "hardware.h"
 
+#include "espressif/esp_wifi.h"
 #include "espressif/esp8266/eagle_soc.h"
 #include "espressif/esp8266/pin_mux_register.h"
 #include "espressif/esp8266/uart_register.h"
@@ -43,8 +44,8 @@ bool init_hardware(izi_hw_mode_t mode)
         gpio_enable(GPIO_LED_CONTROL, GPIO_OUTPUT);
 
         // setup pins for RTS to waldo
-        gpio_enable(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, GPIO_OUTPUT);
-        gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
+        gpio_enable(GPIO_MAIN_TO_WALDO_RTS_MAIN_SIDE, GPIO_OUTPUT);
+        gpio_write(GPIO_MAIN_TO_WALDO_RTS_MAIN_SIDE, 1);
         // setup pins for reset waldo
         gpio_enable(GPIO_RST_WALDO, GPIO_OUTPUT);
         gpio_write(GPIO_RST_WALDO, 1);
@@ -52,6 +53,7 @@ bool init_hardware(izi_hw_mode_t mode)
         // on board leds
         led_red_off();
         //led_blue_off();
+        sdk_wifi_status_led_install(0, PERIPHS_IO_MUX_GPIO0_U, FUNC_GPIO0);
         hardware_release();
     break;
     case IZI_AUDIO:
@@ -60,12 +62,12 @@ bool init_hardware(izi_hw_mode_t mode)
         // audio amp is set right after 1st buffer is ready, and shut off right after playback ends
     break;
     case IZI_LED:
-        gpio_enable(3, GPIO_OUTPUT);
-        gpio_enable(2, GPIO_OUTPUT);
-        gpio_enable(15, GPIO_OUTPUT);
-        PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_I2SO_DATA);
-        PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_I2SO_BCK);
-        PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTDO_U,  FUNC_I2SO_WS);
+       // gpio_enable(3, GPIO_OUTPUT);
+       // gpio_enable(2, GPIO_OUTPUT);
+       // gpio_enable(15, GPIO_OUTPUT);
+       // PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_I2SO_DATA);
+       // PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_I2SO_BCK);
+       // PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTDO_U,  FUNC_I2SO_WS);
         hardware_led_ctrl_on();
     break;
     case IZI_UART:
@@ -96,6 +98,8 @@ bool hardware_release()
 {
     hardware_audio_amp_off();
     hardware_led_ctrl_off();
+    gpio_enable(3, GPIO_OUTPUT);
+    gpio_write(3,0); // allow for waldo programming
     return (xSemaphoreGive(xSemaphore_i2s_pins) == pdTRUE);
 }
 
@@ -121,7 +125,7 @@ void reset_waldo() {
     PIN_PULLUP_DIS(PERIPHS_IO_MUX_U0RXD_U);
     gpio_enable(3, GPIO_OUTPUT); // force waldo's gpio15 to 0 to ensure boot
     gpio_write(3, 0);
-    gpio_write(GPIO_MAIN_TO_SNIFFER_RTS_MAIN_SIDE, 1);
+    gpio_write(GPIO_MAIN_TO_WALDO_RTS_MAIN_SIDE, 1);
     gpio_write(GPIO_RST_WALDO, 1);
     vTaskDelay(300 / portTICK_RATE_MS);
     gpio_write(GPIO_RST_WALDO, 0);
