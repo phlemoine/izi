@@ -25,6 +25,9 @@
 
 // check TCP_WND value
 _Static_assert(TCP_WND==TCP_MSS*2, "TCP_WND shall be defined to TCP_MSS*2");
+// check buf read size : header read algo is weak and look for end of header over one buffer only.
+// when header spans multiple headers, it is missed
+_Static_assert(SOCKET_RECV_BUF_SIZE>=256, "need at least 256 due to weak header skipping algo");
 
 static xQueueHandle download_queue;
 typedef struct {
@@ -83,6 +86,10 @@ bool request_download_cb(char* filename, void* cb) {
     download_queue_item_t item;
 
     IDEB printf("%s: request to download file %s\n",__func__,filename);
+    if (strlen(filename)>FILE_NAME_SIZE) {
+        IERR printf("File name too long. Max %d", FILE_NAME_SIZE);
+        return false;
+    }
     memcpy(item.filename,filename,FILE_NAME_SIZE);
     item.callback=cb;
     if (xQueueSend(download_queue, (void *) &item, 0) == pdFALSE) {
@@ -169,7 +176,7 @@ int open_and_connect_socket(char* host, char* path, char* file) {
 
 int get_file_and_write(int s, char* file) {
 #ifdef DEBUG_FILE_SYSTEM_SLOW
-#define SOCKET_RECV_BUF_SIZE 1024  // compiler will warn about redefinition
+#define SOCKET_RECV_BUF_SIZE 512  // compiler will warn about redefinition
 #endif
         uint8_t testmode=(!strncmp(file,TEST_FILE_NAME,TEST_FILE_NAME_LEN));
         int fdw = -1;
@@ -177,25 +184,29 @@ int get_file_and_write(int s, char* file) {
         uint8_t wav_header_found=0;
         int i,r,w=0,rr=0;
 
-        recv_buf = IZI_MALLOC(SOCKET_RECV_BUF_SIZE);
+        recv_buf = IZI_MALLOC(SOCKET_RECV_BUF_SIZE+1);
 //sdk_system_overclock();
         do {
-            r = lwip_read(s, recv_buf, SOCKET_RECV_BUF_SIZE-1);
+            r = lwip_read(s, recv_buf, SOCKET_RECV_BUF_SIZE);
             rr+=r;
             if(r > 0) {
                 IDEB2 {recv_buf[r]=0; printf("%s", recv_buf);}
-                IDEB2 printf("...... total received %d\n",rr);
+                IDEB2 printf("...... received %d\n",r);
 
                 i=0;
                 while ( (!wav_header_found) && (i<r) ) {
                     IDEB2 printf ("pos %d:%c\n",i,recv_buf[i]);
-                    if ( recv_buf[i]  =='R' 
-                       &&recv_buf[i+1]=='I'
-                       &&recv_buf[i+2]=='F'
-                       &&recv_buf[i+3]=='F' )
+                    IDEB if (recv_buf[i]<32) printf ("\\%x",recv_buf[i]);
+                         else printf ("%c",recv_buf[i]);
+                    if ( recv_buf[i]  =='\r'
+                       &&recv_buf[i+1]=='\n'
+                       &&recv_buf[i+2]=='\r'
+                       &&recv_buf[i+3]=='\n' )
                     {
-                        IDEB printf("'RIFF' found at pos #%d\n",i);
+                        IDEB printf("\nheader found at pos #%d\n",i);
                         wav_header_found=1; 
+                        i+=4; // move index to actual data
+                        rr=r-i;
                         fdw = open(file, O_WRONLY|O_CREAT, 0);
                         IDEB printf("fdw=%d\n",fdw);
                         if (fdw<0) {
@@ -253,6 +264,7 @@ void tskdownload(void* pvParameters) {
   int rc=0;
   while (xQueueReceive(download_queue, &item, portMAX_DELAY ) == pdTRUE) {
 
+//TODO : check if wifi alive. if not requeue item and wait 20 sec
     IDEB print_mem_status(__func__);
     IDEB print_fs_info(__func__);
     IDEB printf("%s: downloading %s\n",__func__,item.filename);
@@ -274,7 +286,7 @@ void init_download() {
 #ifdef DEBUG_FILE_SYSTEM_SLOW
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 560, NULL, PRIO_DOWNLOAD, NULL);
 #else
-    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 270, NULL, PRIO_DOWNLOAD, NULL);
+    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 300, NULL, PRIO_DOWNLOAD, NULL);
 #endif
 }
 void init_filesystem() {

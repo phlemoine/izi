@@ -1,5 +1,5 @@
 #!/bin/bash
-NUM_TC=17
+NUM_TC=18
 test_log=/dev/null
 test_report=test/test_report.txt
 testcase() {
@@ -21,10 +21,10 @@ testcase() {
 
 ###############################
 TC1(){
-echo "Play Tada"
+echo "Say Hello !"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/control tada.wav >>$test_log
-testcase "did you hear tada ? use inconclusive for bad quality audio" TC1
+python ../../aws/w2.py esp8266/control hllo.wav >>$test_log
+testcase "did you hear hllo ? use inconclusive for bad quality audio" TC1
 fi
 }
 TC2(){
@@ -158,6 +158,13 @@ if [ $# -eq 0 ]; then
 testcase "check the logs from Izi: should show a file being downloadded" TC17
 fi
 }
+TC18(){
+echo "FOTA"
+if [ $# -eq 0 ]; then
+./test/fw.sh # >>$test_log
+testcase "check the logs from IZI" TC18
+fi
+}
 
 
 ###############################
@@ -179,6 +186,10 @@ if [ $# -eq 0 ]; then
   echo "    run all $NUM_TC test cases"
   echo "command: edit"
   echo "    open test report for edition"
+  echo "command: cumul"
+  echo "    cumulative test results"
+  echo "command: oldest"
+  echo "    show the 3 oldest test results"
   echo
 else
   case "$1" in
@@ -208,9 +219,9 @@ else
       vi $test_report
     fi
   ;;
-  "edit")
-      vi $test_report
-  ;;
+  "edit")   vi $test_report         ;;
+  "cumul")  test/cumul_results.sh   ;;
+  "oldest") test/oldest_tests.sh    ;;
   *) echo "invalid command. exiting";;
   esac
 fi

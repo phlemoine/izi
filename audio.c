@@ -1,6 +1,7 @@
 /*
  */
 
+#define LWIP_POSIX_SOCKETS_IO_NAMES         0
 
 #define REUSE_DMA_BUF 1
 
@@ -127,7 +128,9 @@ static bool play_data(int fd, int chan)
 {
     uint8_t *curr_dma_buf;
 
-    //IDEB2 printf("%s: tick: %d\n",__func__,xTaskGetTickCount());
+#ifdef DEBUG_AUDIO
+    IDEB printf("%s: tick: %d\n",__func__,xTaskGetTickCount());
+#endif
     // Get a free block from the DMA queue. This call will suspend the task
     // until a free block is available in the queue.
     if (xQueueReceive(dma_queue, &curr_dma_buf, portMAX_DELAY) == pdFALSE) {
@@ -192,7 +195,9 @@ int playback_wav(char *filename) {
     int read_bytes = read(fdr, &wav_header, sizeof(dumb_wav_header_t));
     IDEB2 printf("read bytes:%d\n",read_bytes);
     if (read_bytes<=0) {
-        IERR printf("%s: cannot read file ! that happened with build option, read is used in lwip and spiffs\n",__func__);
+        IERR printf("%s: cannot read file (%d) !"
+                        " that happened with build option, read is used in lwip and spiffs\n",
+                        __func__,read_bytes);
         return read_bytes;
     }
 
@@ -215,6 +220,8 @@ int playback_wav(char *filename) {
     // done with init and finding atual data. start playback
     if (!init_hardware(IZI_AUDIO))
         return -9999;
+
+//vPortEnterCritical();
 
     if (!init_descriptors_list() ) { 
         IERR printf("%s: error init_descriptors\n",__func__);
@@ -240,6 +247,8 @@ int playback_wav(char *filename) {
     while (play_data(fdr,wav_header.num_channels)) {};
     // shutdown amp as early as possible
     hardware_audio_amp_off();
+
+//vPortExitCritical();
 
     i2s_dma_stop();
 //sdk_system_restoreclock();
@@ -280,7 +289,7 @@ void tskplaywav(void *pvParameters) {
     IDEB print_mem_status(__func__);
     if (!file_exists(filename))
     {
-        request_download_cb(filename,playback_wav);
+        request_download_cb(filename,request_playback);
         IDEB printf("%s: File %s download requested\n",__func__,filename);
     }
     else

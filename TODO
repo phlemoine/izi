@@ -7,21 +7,26 @@ enhancements
   file download to report data size only, not header+data
   log server activity into a dedicatd log, not in shell
   add checkpoint on message's lenght when publishing or receiving to ensure buffer are properly sized. also monitor publish queue lenght
-  make waldo reporting every minute min
   report status after a download
+  waldo comm loop to alternatively send/receive , not just receive and then only send
 
 annoying bugs
-  improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
-    = change marker search strategy in download file from RIFF to \r\n\r\n or \n\n
-  check why led task sema is available at first take
   reduce 15s timeout when receiving from waldo
+  cannot download file if not there for startup. probably due to doanlod fct not checking for wifi alive
+  if err 404... a file is still created
+
+to be tested
+  wifi disconnection : use TPLink and power it off
+  poll wifi status in beat_task
+  do not publish if wifi is down
 
 critical features
+  make waldo reporting every minute min
   handle certificate provisioning
   AP configuration
     update phone app with new protocol (sftp->socket)
-  OTA
   secure download
+  manage reboot options with rboot ??? at least make sure a power on / reset works
 
 critical bugs
   bug 3: audio quality is real crap
@@ -31,7 +36,6 @@ critical bugs
 
 
 new Tests to be added/bug fixed:
-  wifi disconnection : use TPLink and power it off
   init sniffer earlier and do not reset publish queue
   hello message is not sent at startup since published queue is cleared
   reset waldo not reliable: problem with transistor to control led,
@@ -58,14 +62,20 @@ new Tests to be added/bug fixed:
         light blue when connection failed and re-config mode is started
   wifi stack crashes when wifi has never been configured
   redo the wifi task:
-    poll wifi status in beat_task  <----------------------------------------------------------
-    do not publish if wifi is down <----------------------------------------------------------
     make sure wifi can connect and launch mqtt AFTER wifi exits
   file system cleanup when a new file cannot be downloaded
     remote formating on demand
     add a command to format spiffs TC11
     remote download TC17
   temporary code for first init <-------------------------------------------------------------
+  change marker search strategy in download file from RIFF to \r\n\r\ni ( or \n\n <-- didnt do this one)
+  check why led task sema is available at first take
+  improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
+    not the best implementation yet:
+      since buffer size must be >256, 
+      and parsing is only with \r\n\r\n
+  OTA TC18
+  audio request playback -> request download --> request playback
 
 memory optimization
   MQTT:

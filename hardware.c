@@ -60,6 +60,11 @@ bool init_hardware(izi_hw_mode_t mode)
         // dma and i2s init taken care in audio.c
         // i2s pins are configured init_dma (see i2s_dma.c)
         // audio amp is set right after 1st buffer is ready, and shut off right after playback ends
+
+        PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_I2SO_DATA);
+        PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_I2SO_BCK);
+        PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTDO_U,  FUNC_I2SO_WS);
+        vTaskDelay(200 / portTICK_RATE_MS);
     break;
     case IZI_LED:
        // gpio_enable(3, GPIO_OUTPUT);

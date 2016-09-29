@@ -2,6 +2,7 @@
  */
 #define LWIP_POSIX_SOCKETS_IO_NAMES         0
 
+
 #include "esp/uart.h"
 
 #include <string.h>
@@ -31,6 +32,7 @@
 #include "hardware.h"
 #include "mqtt_izi.h"
 #include "wifi.h"
+#include "ota.h"
 
 
 // program const
@@ -154,9 +156,12 @@ void topic_received(MessageData *md) {
         memset(c,0,sizeof(struct sdk_station_config));
         sdk_wifi_station_set_config(c);
         IZI_FREE(c);
+    } else if (!strncmp(message->payload, "test:fota", 9)) {
+        fota_all_in_one();
+    }
 
 // huh, what?
-    } else {
+    else {
         postfor_publish("unknown command");
         IERR printf("Error: unknown command\n");
     }
@@ -186,7 +191,7 @@ void tsklauncher(void *pvParameters) {
     vTaskDelay(20000 / portTICK_RATE_MS);
 
 #ifndef DEBUG_AUDIO
-    if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop", 300, NULL, PRIO_MQTT, NULL)
+    if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop",400/* 300*/, NULL, PRIO_MQTT, NULL)
        !=pdPASS) printf("Error in creating task");
 #endif
 
@@ -229,8 +234,8 @@ request_playback(TADA_FILE_NAME);
         if (!(tick%TICK_1_MINUTE)) {
             IDEB print_mem_status(__func__);
 #ifdef DEBUG_AUDIO
-extern int dma_isr_counter;
-printf ("ws2812 dma counter: %d\n",dma_isr_counter);
+//extern int dma_isr_counter;
+//printf ("ws2812 dma counter: %d\n",dma_isr_counter);
 #endif
         }
 
@@ -252,8 +257,10 @@ printf ("ws2812 dma counter: %d\n",dma_isr_counter);
 
 void user_init(void) {
     uart_set_baud(0, 115200);
+    IDEB print_rboot_conf();
     IDEB printf("SDK version: %s\n", sdk_system_get_sdk_version() );
     IDEB print_mem_status(__func__);
+//while(1){}
 
 // data init
     init_hardware(IZI_STARTUP);
@@ -272,3 +279,13 @@ void sdk_user_rf_pre_init(void)
 {
 printf ("%s: started\n",__func__);
 }
+/*
+void sdk_chip_v6_rf_init(void)
+{
+printf ("%s: started\n",__func__);
+}
+void sdk_rf_init(void)
+{
+printf ("%s: started\n",__func__);
+}
+*/

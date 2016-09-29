@@ -1,3 +1,4 @@
+
 #include <FreeRTOS.h>
 #include <task.h>
 #include <queue.h>
@@ -30,8 +31,10 @@ extern uint8_t wifi_alive;
 /* certs, key, and endpoint */
 extern char *ca_cert, *client_endpoint, *client_cert, *client_key;
 
-// mqtt stack
+// control vars
 volatile uint8_t ssl_reset;
+volatile uint8_t shutdown; // indicate we want to properly shutdown tasks (FOTA needs 4k mallo)
+// mqtt stack
 static SSLConnection _ssl_conn;
 static SSLConnection *ssl_conn=&_ssl_conn;
 MQTTClient client;
@@ -111,7 +114,7 @@ void tskmqttloop(void *pvParameters) {
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
 
-    while (!ssl_reset) {
+    while (!ssl_reset && !shutdown) {
 
         char msg[PUB_MSG_MAX_SIZE];
         while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
@@ -136,13 +139,18 @@ void tskmqttloop(void *pvParameters) {
            }
         }
 
-        if (DISCONNECTED == MQTTYield(&client, 1000))
+        if (DISCONNECTED == MQTTYield(&client, 100))
             break;
     }
-    printf("%s: Connection dropped, request restart\n", __func__);
-    sdk_system_restart();
+    if (ssl_reset) {
+        IERR printf("%s: Connection dropped, request restart\n", __func__);
+        sdk_system_restart();
+    }
 
     ssl_destroy(ssl_conn);
+
+    IDEB printf("%s: exit -",__func__);
+    IDEB print_mem_status(NULL);
     vTaskDelete(NULL);
 }
 
@@ -151,8 +159,8 @@ void tskmqttinit(void *pvParameters) {
     int ret = 0;//TODO remove me
     char mqtt_client_id[20]; //17 should be sufficient TODO
 
-    printf("%s: started -", __func__);
-    print_mem_status("");
+    IDEB printf("%s: started -", __func__);
+    IDEB print_mem_status("");
 
     sdk_system_overclock();
 

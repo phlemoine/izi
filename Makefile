@@ -1,11 +1,18 @@
 PROGRAM=izi8266
-EXTRA_COMPONENTS = extras/i2s_dma extras/paho_mqtt_c extras/mbedtls extras/spiffs extras/ws2812_i2s extras/dhcpserver
+EXTRA_COMPONENTS = extras/i2s_dma \
+                   extras/paho_mqtt_c \
+                   extras/mbedtls \
+                   extras/ws2812_i2s \
+                   extras/dhcpserver \
+                   extras/rboot-ota \
+                   extras/spiffs
 FLASH_SIZE = 32
 
 
+
 # spiffs configuration
-SPIFFS_BASE_ADDR = 0x200000
-SPIFFS_SIZE = 0x100000
+SPIFFS_BASE_ADDR = 0x100000
+SPIFFS_SIZE = 0x080000
 
 include ../esp-open-rtos/common.mk
  

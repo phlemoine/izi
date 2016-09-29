@@ -2215,3 +2215,331 @@ TC5 PASSED
 Tue Sep 27 05:12:25 UTC 2016
 commit 42c60330db6934211850340d72add1d259f26f1b
 TC14 PASSED
+
+Tue Sep 27 05:50:20 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 inconclusive
+
+Tue Sep 27 05:51:01 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 05:51:08 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 05:51:21 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 06:02:54 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 06:03:13 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 06:05:20 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 inconclusive
+
+Tue Sep 27 06:33:37 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 06:35:05 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 06:35:10 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 inconclusive
+
+Tue Sep 27 06:35:16 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 06:35:40 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 inconclusive
+
+Tue Sep 27 06:35:46 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 06:35:50 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 06:36:00 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 06:36:04 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 06:47:19 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 07:35:18 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 07:35:25 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 07:41:24 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 07:45:57 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 14:09:13 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 waiting results
+
+Tue Sep 27 15:27:05 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 waiting results
+
+Tue Sep 27 17:42:18 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 FAILED board comes back from repair shop after being almost bricked. not sure what is wrong yet
+
+Tue Sep 27 17:43:40 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 FAILED same
+
+Tue Sep 27 17:45:09 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC10 PASSED
+
+Tue Sep 27 18:18:38 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC16 PASSED
+
+Tue Sep 27 18:19:50 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 inconclusive
+
+Tue Sep 27 18:19:55 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 18:23:30 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Tue Sep 27 18:24:23 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 18:25:58 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 18:29:04 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 18:30:38 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC14 PASSED
+
+Tue Sep 27 19:57:52 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC13 PASSED
+
+Tue Sep 27 21:24:43 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 inconclusive
+
+Tue Sep 27 21:24:50 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC3 PASSED
+
+Tue Sep 27 23:26:00 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC10 PASSED
+
+Tue Sep 27 23:54:44 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 FAILED timer failed during download
+
+Tue Sep 27 23:57:23 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 FAILED didnt switch
+
+Wed Sep 28 01:01:34 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC10 PASSED
+
+Wed Sep 28 01:36:37 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+
+Wed Sep 28 01:37:39 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 FAILED bad second magic
+
+Wed Sep 28 13:32:43 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC2 PASSED
+
+Wed Sep 28 13:34:18 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC16 PASSED
+
+Wed Sep 28 13:36:53 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC13 PASSED
+
+Wed Sep 28 13:38:21 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 FAILED failed to swap slots
+
+Wed Sep 28 14:02:02 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 FAILED file system near ffull, coulndt download
+
+Wed Sep 28 14:04:46 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC11 PASSED
+
+Wed Sep 28 14:04:51 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 FAILED system not ready
+
+Wed Sep 28 14:05:18 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC11 FAILED system not ready
+
+Wed Sep 28 14:06:07 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC11 PASSED
+
+Wed Sep 28 14:06:19 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Wed Sep 28 21:42:51 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 PASSED
+
+Wed Sep 28 21:43:00 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC13 PASSED
+
+Wed Sep 28 23:31:09 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC13 PASSED
+
+Wed Sep 28 23:53:49 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC8 PASSED
+
+Wed Sep 28 23:54:18 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC6 PASSED
+
+Wed Sep 28 23:54:37 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC12 PASSED
+
+Wed Sep 28 23:58:34 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC7 PASSED
+
+Thu Sep 29 00:08:24 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC9 PASSED
+
+Thu Sep 29 00:09:09 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC4 FAILED FS full, couldnt download files
+
+Thu Sep 29 02:47:51 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC1 FAILED mem alloc fsiled due to increased size of download tsk for debug
+
+Thu Sep 29 02:48:49 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+
+Thu Sep 29 03:05:51 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+
+Thu Sep 29 03:14:45 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC13 FAILED
+
+Thu Sep 29 03:14:57 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC13 FAILED system had crash before calling the command
+
+Thu Sep 29 03:16:13 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC13 PASSED
+
+Thu Sep 29 03:30:56 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC4 FAILED fs full
+
+Thu Sep 29 15:57:12 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC13 PASSED
+
+Thu Sep 29 17:05:36 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+
+Thu Sep 29 17:07:46 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 PASSED
+
+Thu Sep 29 17:13:48 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 PASSED
+
+Thu Sep 29 18:18:12 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 PASSED
+
+Thu Sep 29 18:21:13 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 FAILED not sure
+
+Thu Sep 29 18:22:03 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC13 FAILED fota has stopped mqtt loop
+
+Thu Sep 29 18:25:03 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC10 PASSED
+
+Thu Sep 29 18:26:56 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 FAILED download fail with code -2
+
+Thu Sep 29 18:37:21 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 FAILED cant download , rc=-2
+
+Thu Sep 29 19:04:21 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 inconclusive
+
+Thu Sep 29 19:22:59 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 PASSED
+
+Thu Sep 29 19:24:38 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 PASSED
+
+Thu Sep 29 19:32:17 UTC 2016
+commit 34d2afcf70388ce47ef12e880fa3eb14c6a4bfd7
+TC18 PASSED

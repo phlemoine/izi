@@ -23,7 +23,7 @@
 #define PUB_MSG_MAX_SIZE 30
 #define AUDIO_PLAYBACK_QUEUE_SIZE 5   // queue of FILE_NAME_SIZE
 #define FILE_DOWNLOAD_QUEUE_SIZE  5   // queue of FILE_NAME_SIZE + pointer
-#define SOCKET_RECV_BUF_SIZE 128      // buffer for reading socket/writing files
+#define SOCKET_RECV_BUF_SIZE 512      // buffer for reading socket/writing files
 #define WALDO_MSG_QUEUE 10            // queue of MAX_WALDO_CALL_MSG
 #define MAX_WALDO_CALL_MSG 30
 #define MAX_RX_BUF MAX_WALDO_CALL_MSG // UART receive buffer
@@ -32,6 +32,7 @@
 // task priorities
 #define PRIO_PLAYER  1 // accesses sema_i2s_pins
 #define PRIO_MQTT    2 // cannot be lower priority or it causes timer stop failures
+#define PRIO_FOTA    2
 #define PRIO_WS2812  3 // accesses sema_i2s_pins
 #define PRIO_BEAT    4
 #define PRIO_DOWNLOAD 5
