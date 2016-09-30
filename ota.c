@@ -157,13 +157,16 @@ static void tskfota(void* pvParameters) { // pvParameters must be freed up by rx
 }
 
 void tskfotalauncher(char* filename) {
+    char *f=NULL;
     // signal that other hungry guy we need his memory
     // it will take 100 ms for the task to read this...
     // worse case, if wifi dropped, it will take up to 20 sec :-(
     shutdown=1;
 
-    char *f=IZI_MALLOC(FILE_NAME_SIZE);
-    memcpy(f,filename,FILE_NAME_SIZE);
+    if (filename) {
+        f=IZI_MALLOC(FILE_NAME_SIZE);
+        memcpy(f,filename,FILE_NAME_SIZE);
+    }
     xTaskCreate(&tskfota, (signed char*)"tskfota", 300, f, PRIO_FOTA, NULL);
 }
 
