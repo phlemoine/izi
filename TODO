@@ -1,5 +1,4 @@
 enhancements
-  report on mem usage and spiffs usage from beat task for all tasks
   embed commit id from rtos , izi and other repos in binary. also mention is repo is dirty
   start loop task after init has exited, not right before exit
   "gradient" feature with 3 color points
@@ -9,22 +8,20 @@ enhancements
   report status after a download
   wmanage reboot options with rboot
   waldo comm loop to alternatively send/receive , not just receive and then only send
+  secure download
 
 annoying bugs
   reduce 15s timeout when receiving from waldo
   if err 404... a file is still created
+  if server sends \n\n we're screwed
 
 to be tested
-  wifi disconnection : use TPLink and power it off
-  poll wifi status in beat_task
-  do not publish if wifi is down
 
 critical features
   make waldo reporting every minute min
   handle certificate provisioning
   AP configuration
     update phone app with new protocol (sftp->socket)
-  secure download
 
 critical bugs
   bug 3: audio quality is real crap
@@ -66,7 +63,8 @@ new Tests to be added/bug fixed:
     add a command to format spiffs TC11
     remote download TC17
   temporary code for first init
-  change marker search strategy in download file from RIFF to \r\n\r\ni ( or \n\n <-- didnt do this one)
+  change marker search strategy in download file from RIFF to \r\n\r\ni
+      (or \n\n <-- didnt do this one)
   check why led task sema is available at first take
   improve HTTP header parsing... RIFF tag could be split onto 2 buffers and we may miss it
     not the best implementation yet:
@@ -76,7 +74,12 @@ new Tests to be added/bug fixed:
   audio request playback -> request download --> request playback
   manage reboot options with rboot ??? at least make sure a power on / reset works
   use beat_task to monitor wifi and ssl connection
-  cannot download file if not there for startup. probably due to doanlod fct not checking for wifi alive
+  cannot download file if not there for startup
+      probably due to download fct not checking for wifi alive
+  report on mem usage and spiffs usage from beat task for all tasks
+  wifi disconnection : use TPLink and power it off
+  poll wifi status in beat_task
+  do not publish if wifi is down : msgs are lost
 
 memory optimization
   MQTT:

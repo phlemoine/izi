@@ -19,7 +19,6 @@
 // this must be ahead of any mbedtls header files so the local mbedtls/config.h can be properly referenced
 #include "ssl_connection.h"
 
-//#include <paho_mqtt_c/MQTTClient.h> // include for the sole purpose of checking the define below
 #if MAX_MESSAGE_HANDLERS !=2
 // defined in MQTTClient.h
 #error Recommending to limit to 2 handlers for memory saving purpose
@@ -54,7 +53,8 @@ inline int postfor_publish( char* buf) {
      // what happens if buf is shorter than a queue item ?? TODO
     if (xQueueSend(publish_queue, (void*) buf, 0) == pdTRUE)
     {
-        if ( strlen(buf) > PUB_MSG_MAX_SIZE ) return postfor_publish(buf+PUB_MSG_MAX_SIZE);
+        if ( strlen(buf) > PUB_MSG_MAX_SIZE )
+            return postfor_publish(buf+PUB_MSG_MAX_SIZE);
         return 1;
     }
     else {
@@ -142,7 +142,8 @@ void tskmqttloop(void *pvParameters) {
         if (DISCONNECTED == MQTTYield(&client, 100))
             break;
     }
-    if (ssl_reset) {
+    // if ssl dropped bcoz no wifi, exit graciously
+    if (ssl_reset && !wifi_alive) {
         IERR printf("%s: Connection dropped, request restart\n", __func__);
         sdk_system_restart();
     }

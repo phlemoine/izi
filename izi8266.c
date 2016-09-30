@@ -42,6 +42,7 @@
 
 
 extern uint8_t wifi_alive;
+extern uint8_t ssl_reset;
 
 void  test_file_task(void* pvParameters)
 {
@@ -199,10 +200,10 @@ void tsklauncher(void *pvParameters) {
 
     // monitor our baby
     int tick=1;
-#define TICK_SECOND 1
-#define TICK_5_SECONDS  (    5/TICK_SECOND)
-#define TICK_1_MINUTE   ( 1*60/TICK_SECOND)
-#define TICK_10_MINUTES (10*60/TICK_SECOND)
+#define TICK_RATE_SECOND 5
+#define TICK_5_SECONDS  (    5/TICK_RATE_SECOND)
+#define TICK_1_MINUTE   ( 1*60/TICK_RATE_SECOND)
+#define TICK_10_MINUTES (10*60/TICK_RATE_SECOND)
 
     IDEB printf("%s: starting monitoring -", __func__);
     IDEB print_mem_status("");
@@ -224,7 +225,10 @@ void tsklauncher(void *pvParameters) {
             if (sdk_wifi_station_get_connect_status()
                 != STATION_GOT_IP) {
                 wifi_alive=0;
-                while (wait_wifi_connection()) {}
+                while (!wait_wifi_connection()) {}
+                // wifi restored, reset if ssl connection was lost
+                if (ssl_reset)
+                    sdk_system_restart();
             }
 #ifdef DEBUG_AUDIO
 request_playback(TADA_FILE_NAME);
@@ -246,7 +250,7 @@ request_playback(TADA_FILE_NAME);
             report();
         }
 
-        vTaskDelay(TICK_SECOND*1000 / portTICK_RATE_MS);
+        vTaskDelay(TICK_RATE_SECOND*1000 / portTICK_RATE_MS);
         tick++;
     }
 

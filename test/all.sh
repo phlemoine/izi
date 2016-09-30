@@ -127,7 +127,7 @@ testcase "confirm the led only lit green/red (y)" TC14
 fi
 }
 TC15(){
-echo "Erase wifi credentials"
+echo "Erase wifi credentials (TP-LINK_66150A is: 6350 5931)"
 if [ $# -eq 0 ]; then
 python ../../aws/w2.py esp8266/control test:clrw >>$test_log
 testcase "check the logs from Izi: should show something" TC15
@@ -227,9 +227,9 @@ else
       vi $test_report
     fi
   ;;
-  "edit")   vi $test_report         ;;
-  "cumul")  test/cumul_results.sh   ;;
-  "oldest") test/oldest_tests.sh    ;;
+  "edit")   vi $test_report ;;
+  "cumul")  test/cumul_results.sh $NUM_TC  ;;
+  "oldest") test/oldest_tests.sh  $NUM_TC  ;;
   *) echo "invalid command. exiting";;
   esac
 fi

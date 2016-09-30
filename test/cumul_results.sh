@@ -1,5 +1,5 @@
 tabs 40 >>/dev/null
-for (( i=1 ; i<=18 ; i++ ))
+for (( i=1 ; i<=$1 ; i++ ))
 do
   grep "TC$i " test/test_report.txt |grep -v commit |tail -1 |tr -d "\n"
   echo -ne '\t'
