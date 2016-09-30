@@ -14,9 +14,10 @@
 
 #include "izi8266.h"
 #include "file.h"
+#include "ota.h"
+#include "ws2812_i2s.h"
 
 
-#define FOTA_FIRMWARE_FILENAME "izi.bin"
 #define FOTA_BUFFER_SIZE       1024
 //#pragma message SECTOR_SIZE <-- used in this code
 
@@ -28,14 +29,14 @@
 extern uint8_t shutdown;
 
 // copy preloaded file to unused slot
-int copy_firmware(size_t base_addr) {
+int copy_firmware(char* filename, size_t base_addr) {
     int fdr,read_bytes,i,offset=0;
     uint32_t* data=NULL;
 
     IDEB printf("%s: Started\n",__func__);
 
     // pre-conditions
-    if (!file_exists(FOTA_FIRMWARE_FILENAME)) {
+    if (!file_exists(filename)) {
         IERR printf("%s: no FOTA file to copy\n",__func__);
         return 0;
     }
@@ -48,7 +49,7 @@ int copy_firmware(size_t base_addr) {
     }
 
     // open file
-    fdr = open(FOTA_FIRMWARE_FILENAME, O_RDONLY);
+    fdr = open(filename, O_RDONLY);
     IDEB2 printf("fdr=%d\n",fdr);
     if (fdr<0) {
         IERR printf("Error opening file : %d\n",fdr);
@@ -95,14 +96,12 @@ void print_rboot_conf() {
 }
 
 static void swap_slot() {
-//    print_rboot_conf();
     rboot_config conf = rboot_get_config();
     vPortEnterCritical();
     if (!rboot_set_current_rom(conf.current_rom==1?0:1)) {
         vPortExitCritical();
         IERR printf("OTA failed to set new rboot slot\n");
     } else {
-        //vTaskDelay(2000 / portTICK_RATE_MS);
         sdk_system_restart();
     }
 }
@@ -132,19 +131,28 @@ static int verification(size_t base_addr) {
     return 1;
 }
 
-static void tskfota(void* pvParameters) {
+static void tskfota(void* pvParameters) { // pvParameters must be freed up by rx
     rboot_config conf = rboot_get_config();
     int slot=conf.current_rom==1?0:1;
+    uint8_t fw_copy=1;
 
     IDEB printf("%s: Started",__func__);
     IDEB print_mem_status("");
 
-    IDEB printf("%s: copy %s to slot %d [%08x]\n",__func__,FOTA_FIRMWARE_FILENAME,slot,conf.roms[slot]);
-    if (!copy_firmware(conf.roms[slot])) return;
-    if (verification(conf.roms[slot]))
+    if (pvParameters) {
+        IDEB printf("%s: copy %s to slot %d [%08x]\n",__func__, (char*)pvParameters,
+                                                      slot,conf.roms[slot]);
+        if (copy_firmware(pvParameters,conf.roms[slot]))
+            delete_file(pvParameters);
+        else
+            fw_copy=0;
+    }
+    if (fw_copy && verification(conf.roms[slot]))
         swap_slot();
+    ws2812_control_color(COLOR_FOTAFAILED);
+    IERR printf("oops we may be running empty... restarting...\n");
+    sdk_system_restart();
 
-    IERR printf("oops we may be running empty\n"); //TODO
     vTaskDelete(NULL);
 }
 
@@ -154,10 +162,20 @@ void tskfotalauncher(char* filename) {
     // worse case, if wifi dropped, it will take up to 20 sec :-(
     shutdown=1;
 
-    xTaskCreate(&tskfota, (signed char*)"tskfota", 300, NULL, PRIO_FOTA, NULL);
+    char *f=IZI_MALLOC(FILE_NAME_SIZE);
+    memcpy(f,filename,FILE_NAME_SIZE);
+    xTaskCreate(&tskfota, (signed char*)"tskfota", 300, f, PRIO_FOTA, NULL);
 }
 
-void fota_all_in_one() {
-    format_fs();
-    request_download_cb(FOTA_FIRMWARE_FILENAME,tskfotalauncher);
+void fota_all_in_one(int mode, char* filename) {
+
+    ws2812_control_color(COLOR_FOTA_IN_PROCESS);
+    IDEB print_rboot_conf();
+    if (mode==FOTA_FILE) {
+        format_fs();
+        request_download_cb(filename,tskfotalauncher);
+    } else {
+        tskfotalauncher(NULL);
+        //vTaskDelay(2000 / portTICK_RATE_MS);
+    }
 }

@@ -132,7 +132,7 @@ void topic_received(MessageData *md) {
     } else if (!strncmp(message->payload, "test:take", 9)) {
         init_hardware(IZI_AUDIO); //for test, huh? audio init does nothing but take sema
     } else if (!strncmp(message->payload, "test:give", 9)) {
-        init_hardware(IZI_OFF);   //for test, huh?
+        hardware_release();   //for test, huh?
     } else if (!strncmp(message->payload, "test:rstw", 9)) {
         reset_waldo();
     } else if (!strncmp(message->payload, "test:rsti", 9)) {
@@ -157,7 +157,10 @@ void topic_received(MessageData *md) {
         sdk_wifi_station_set_config(c);
         IZI_FREE(c);
     } else if (!strncmp(message->payload, "test:fota", 9)) {
-        fota_all_in_one();
+        *((char*)message->payload+message->payloadlen)=0;
+        fota_all_in_one(FOTA_FILE, message->payload+9);
+    } else if (!strncmp(message->payload, "test:slot", 9)) {
+        fota_all_in_one(FOTA_SWAP, NULL);
     }
 
 // huh, what?
@@ -169,30 +172,27 @@ void topic_received(MessageData *md) {
 
 
 void tsklauncher(void *pvParameters) {
-    printf("%s: started -",__func__);
-    print_mem_status("");
+    IDEB printf("%s: started -",__func__);
+    IDEB print_mem_status("");
 
 // launch audio and wait for completion
     request_playback(TADA_FILE_NAME);
-//    vTaskDelay(5000 / portTICK_RATE_MS);
 
 // init wifi
-//    if (xTaskCreate(&wifi_task, (int8_t *) "wifi_task", 180, NULL, PRIO_WIFI, NULL)
-//       !=pdPASS) printf("Error in creating task");
     init_wifi();
 // wait for wifi to connect and exit
     vTaskDelay(6000 / portTICK_RATE_MS);
 // init mqtt
 #ifndef DEBUG_AUDIO
     if (xTaskCreate(&tskmqttinit, (int8_t *) "tskmqttinit", 1536, NULL, PRIO_MQTT, NULL)
-       !=pdPASS) printf("Error in creating task");
+       !=pdPASS) { printf("Error in creating init task\n"); sdk_system_restart(); }
 #endif
 // wait for mqtt to be initialized and exit
-    vTaskDelay(20000 / portTICK_RATE_MS);
+    vTaskDelay(13000 / portTICK_RATE_MS);
 
 #ifndef DEBUG_AUDIO
     if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop",400/* 300*/, NULL, PRIO_MQTT, NULL)
-       !=pdPASS) printf("Error in creating task");
+       !=pdPASS) { IERR printf("Error in creating loop task\n"); sdk_system_restart(); }
 #endif
 
     init_waldo();
@@ -204,8 +204,8 @@ void tsklauncher(void *pvParameters) {
 #define TICK_1_MINUTE   ( 1*60/TICK_SECOND)
 #define TICK_10_MINUTES (10*60/TICK_SECOND)
 
-    printf("%s: starting monitoring -", __func__);
-    print_mem_status("");
+    IDEB printf("%s: starting monitoring -", __func__);
+    IDEB print_mem_status("");
 
     for(;;) {
         if (!wifi_alive) {
@@ -250,8 +250,8 @@ request_playback(TADA_FILE_NAME);
         tick++;
     }
 
-    printf("%s: UNEXPECTED exit -", __func__);
-    print_mem_status(NULL);
+    IERR printf("%s: UNEXPECTED exit -", __func__);
+    IERR print_mem_status(NULL);
     vTaskDelete(NULL);
 }
 
@@ -260,7 +260,6 @@ void user_init(void) {
     IDEB print_rboot_conf();
     IDEB printf("SDK version: %s\n", sdk_system_get_sdk_version() );
     IDEB print_mem_status(__func__);
-//while(1){}
 
 // data init
     init_hardware(IZI_STARTUP);
@@ -275,11 +274,11 @@ void user_init(void) {
 // init tasks
     xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 200, NULL, PRIO_LAUNCHER, NULL);
 }
+/*
 void sdk_user_rf_pre_init(void)
 {
 printf ("%s: started\n",__func__);
 }
-/*
 void sdk_chip_v6_rf_init(void)
 {
 printf ("%s: started\n",__func__);

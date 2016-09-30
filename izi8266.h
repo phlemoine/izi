@@ -16,6 +16,15 @@
 #define debug1(fmt, ...) printf("%s" fmt "\n", __func__, ## __VA_ARGS__);
 #define debugE(fmt, ...) printf("%s" fmt "\n", __func__, ## __VA_ARGS__);
 
+// status colors
+#define COLOR_LOST_CONFIG     "d"
+#define COLOR_INVALID_CONFIG  "b"
+#define COLOR_CONNECTING_ON   "y"
+#define COLOR_CONNECTING_OFF  "Y"
+#define COLOR_CONNECTED       "g"
+#define COLOR_FOTA_IN_PROCESS "y"
+#define COLOR_FOTAFAILED      "p"
+
 // memory allocation related defines
 #define FILE_NAME_SIZE 9
 #define MQTT_BUF_SIZE 75              // MQTT API requires we provide the buffers

@@ -1,5 +1,5 @@
 #!/bin/bash
-NUM_TC=18
+NUM_TC=19
 test_log=/dev/null
 test_report=test/test_report.txt
 testcase() {
@@ -159,12 +159,20 @@ testcase "check the logs from Izi: should show a file being downloadded" TC17
 fi
 }
 TC18(){
-echo "FOTA"
+echo "FOTA: update to most recent build"
 if [ $# -eq 0 ]; then
 ./test/fw.sh # >>$test_log
 testcase "check the logs from IZI" TC18
 fi
 }
+TC19(){
+echo "FOTA: swap slot (back one version)"
+if [ $# -eq 0 ]; then
+../../aws/w2.py esp8266/control test:slot
+testcase "check the logs from IZI" TC19
+fi
+}
+
 
 
 ###############################

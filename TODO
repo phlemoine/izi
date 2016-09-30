@@ -1,13 +1,13 @@
 enhancements
   report on mem usage and spiffs usage from beat task for all tasks
   embed commit id from rtos , izi and other repos in binary. also mention is repo is dirty
-  use beat_task to monitor wifi and ssl connection
   start loop task after init has exited, not right before exit
   "gradient" feature with 3 color points
   file download to report data size only, not header+data
   log server activity into a dedicatd log, not in shell
   add checkpoint on message's lenght when publishing or receiving to ensure buffer are properly sized. also monitor publish queue lenght
   report status after a download
+  wmanage reboot options with rboot
   waldo comm loop to alternatively send/receive , not just receive and then only send
 
 annoying bugs
@@ -26,7 +26,6 @@ critical features
   AP configuration
     update phone app with new protocol (sftp->socket)
   secure download
-  manage reboot options with rboot ??? at least make sure a power on / reset works
 
 critical bugs
   bug 3: audio quality is real crap
@@ -76,6 +75,8 @@ new Tests to be added/bug fixed:
       and parsing is only with \r\n\r\n
   OTA TC18
   audio request playback -> request download --> request playback
+  manage reboot options with rboot ??? at least make sure a power on / reset works
+  use beat_task to monitor wifi and ssl connection
 
 memory optimization
   MQTT:

@@ -11,7 +11,7 @@
 #include <queue.h>
 #include "spiffs.h"
 #include "esp_spiffs.h"
-
+#include <esplibs/libmain.h>
 
 #include "lwip/err.h"
 #include "lwip/sockets.h"
@@ -21,7 +21,7 @@
 
 #include "izi8266.h"
 #include "file.h"
-#include <esplibs/libmain.h>
+#include "hardware.h"
 
 // check TCP_WND value
 _Static_assert(TCP_WND==TCP_MSS*2, "TCP_WND shall be defined to TCP_MSS*2");
@@ -105,6 +105,7 @@ int open_and_connect_socket(char* host, char* path, char* file) {
     uint8_t failures=0;
     int s=-1,err;
     struct addrinfo *res=NULL;
+    struct in_addr *addr=NULL;
     char* req=NULL;
     const struct addrinfo hints = {
         .ai_family = PF_INET,
@@ -128,7 +129,7 @@ int open_and_connect_socket(char* host, char* path, char* file) {
             continue;
         }
         /* Note: inet_ntoa is non-reentrant, look at ipaddr_ntoa_r for "real" code */
-        struct in_addr *addr = &((struct sockaddr_in *)res->ai_addr)->sin_addr;
+        addr = &((struct sockaddr_in *)res->ai_addr)->sin_addr;
         IDEB2 printf("%s: DNS lookup succeeded. IP=%s\n", __func__, inet_ntoa(*addr));
 
         s = socket(res->ai_family, res->ai_socktype, 0);
@@ -208,7 +209,7 @@ int get_file_and_write(int s, char* file) {
                         i+=4; // move index to actual data
                         rr=r-i;
                         fdw = open(file, O_WRONLY|O_CREAT, 0);
-                        IDEB printf("fdw=%d\n",fdw);
+                        IDEB2 printf("fdw=%d\n",fdw);
                         if (fdw<0) {
                             IERR printf("Cannot open file for creation (%s)\n",file);
                             IERR printf(file_exists(file)?"File exists\n":"File did NOT exist\n");
@@ -251,9 +252,13 @@ taskYIELD();
 int download_file( char* host, char* path, char* file) {
     int s;
 
+    if (!init_hardware(IZI_DOWNLOAD)) // prevent intr masking to impact audio playback
+        return -9999;
     s=open_and_connect_socket(host, path, file);
-    if (s<=0) return -2;
-    return get_file_and_write(s,file);
+    if (s>0)
+      s=get_file_and_write(s,file);
+    hardware_release();
+    return s;
 }
 
 void tskdownload(void* pvParameters) {
@@ -263,8 +268,13 @@ void tskdownload(void* pvParameters) {
   download_queue_item_t item;
   int rc=0;
   while (xQueueReceive(download_queue, &item, portMAX_DELAY ) == pdTRUE) {
+    // check if wifi alive. if not, requeue item and wait 20 sec
+    if (!wifi_alive) {
+        xQueueSendToBack(download_queue, &item, 0); //repost mess in q
+        vTaskDelay(20000 / portTICK_RATE_MS);
+        continue;
+    }
 
-//TODO : check if wifi alive. if not requeue item and wait 20 sec
     IDEB print_mem_status(__func__);
     IDEB print_fs_info(__func__);
     IDEB printf("%s: downloading %s\n",__func__,item.filename);

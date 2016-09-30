@@ -93,7 +93,11 @@ bool init_hardware(izi_hw_mode_t mode)
                         ((30 & UART_TXFIFO_EMPTY_THRHD)<<UART_TXFIFO_EMPTY_THRHD_S));
 
     break;
-    case IZI_OFF: default: return hardware_release();
+    case IZI_DOWNLOAD:
+        // just acquire sema
+    break;
+    default:
+        return  false;
     break;
     }
     return true;

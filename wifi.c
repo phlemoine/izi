@@ -26,11 +26,6 @@
 #define AP_SSID "IZI-3615"
 #define AP_PSK "espopenrtos"
 #define TELNET_PORT 23
-#define COLOR_LOST_CONFIG    "d"
-#define COLOR_INVALID_CONFIG "b"
-#define COLOR_CONNECTING_ON  "y"
-#define COLOR_CONNECTING_OFF "Y"
-#define COLOR_CONNECTED      "g"
 
 volatile uint8_t wifi_alive = 0;
 

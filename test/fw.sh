@@ -11,7 +11,7 @@ cp firmware/izi8266.bin /var/www/html/sampledir/izi.bin
 #read -p "wait for completion"
 
 echo "download amd copy FW to flash and run it"
-../../aws/w2.py esp8266/control test:fota
+../../aws/w2.py esp8266/control test:fotaizi.bin
 read -p "wait for completion"
 rm /var/www/html/sampledir/izi.bin
  
