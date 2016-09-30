@@ -6,12 +6,12 @@ fi
 
 for (( i=0 ; i<$cnt ; i++ ))
 do
-../../aws/w2.py esp8266/control test:colr
+../../aws/w2.py thing42/control test:colr
 sleep 1
-../../aws/w2.py esp8266/control hllo.wav
+../../aws/w2.py thing42/control hllo.wav
 sleep 2
-../../aws/w2.py esp8266/control test:colg
+../../aws/w2.py thing42/control test:colg
 sleep 1
 done
 
-../../aws/w2.py esp8266/control test:rgb0x000000
+../../aws/w2.py thing42/control test:rgb0x000000

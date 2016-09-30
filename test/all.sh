@@ -23,7 +23,7 @@ testcase() {
 TC1(){
 echo "Say Hello !"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/control hllo.wav >>$test_log
+python ../../aws/w2.py thing42/control hllo.wav >>$test_log
 testcase "did you hear hllo ? use inconclusive for bad quality audio" TC1
 fi
 }
@@ -52,7 +52,7 @@ TC5(){
 echo "Downloading a 200kB file"
 if [ $# -eq 0 ]; then
 cp test/socket.files/200k.txt /var/www/html/sampledir/test.txt
-python ../../aws/w2.py esp8266/control test:file >$test_log
+python ../../aws/w2.py thing42/control test:file >$test_log
 testcase "check the log and confirm file downloaded succesfully [search for this log: tskdownload: File test.txt download: success (rc=200597)]" TC5
 fi
 }
@@ -60,7 +60,7 @@ TC6(){
 echo "Adding a friend: DELL tablet. No impact on DB"
 if [ $# -eq 0 ]; then
 #add dell tablet in the list of friends
-python ../../aws/w2.py esp8266/control test:calladdfriend989096fd4ed6K99Z >>$test_log
+python ../../aws/w2.py thing42/control test:calladdfriend989096fd4ed6K99Z >>$test_log
 testcase "check the logs from the server: should show a 'found K'" TC6
 fi
 }
@@ -68,36 +68,36 @@ TC7(){
 echo "Changing friend's rssi level so I and r ping pong. No impact on DB"
 if [ $# -eq 0 ]; then
 #add dell tablet in the list of friends
-python ../../aws/w2.py esp8266/control test:callsetrssir99Z >>$test_log
-python ../../aws/w2.py esp8266/control test:callsetrssiI99Z >>$test_log
+python ../../aws/w2.py thing42/control test:callsetrssir99Z >>$test_log
+python ../../aws/w2.py thing42/control test:callsetrssiI99Z >>$test_log
 testcase "check the logs from waldo: should show a command... and light should go blue and light blue" TC7
 fi
 }
 TC8(){
 echo "Init waldo with 5 friends"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/status hello >>$test_log
+python ../../aws/w2.py thing42/status hello >>$test_log
 testcase "check the logs from waldo: should show a series of command" TC8
 fi
 }
 TC9(){
 echo "Reset Waldo"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/control test:rstw >>$test_log
+python ../../aws/w2.py thing42/control test:rstw >>$test_log
 testcase "check the logs from waldo: should show a reset" TC9
 fi
 }
 TC10(){
 echo "Reset Izi"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/control test:rsti >>$test_log
+python ../../aws/w2.py thing42/control test:rsti >>$test_log
 testcase "check the logs from Izi: should show a reset" TC10
 fi
 }
 TC11(){
 echo "Format file system"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/control test:form >>$test_log
+python ../../aws/w2.py thing42/control test:form >>$test_log
 testcase "check the logs from Izi: should show something" TC11
 fi
 }
@@ -111,10 +111,10 @@ fi
 TC13(){
 echo "force izi to report status"
 if [ $# -eq 0 ]; then
-mysql -u root izi -e "select thing_id,version,file_system_used,last_seen,now() from izi_device where thing_id='esp8266';"
-python ../../aws/w2.py esp8266/control test:rept >>$test_log
+mysql -u root izi -e "select thing_id,version,file_system_used,last_seen,now() from izi_device where thing_id='thing42';"
+python ../../aws/w2.py thing42/control test:rept >>$test_log
 read -p "press enter to run sql query" enter
-mysql -u root izi -e "select thing_id,version,file_system_used,last_seen,now() from izi_device where thing_id='esp8266';"
+mysql -u root izi -e "select thing_id,version,file_system_used,last_seen,now() from izi_device where thing_id='thing42';"
 testcase "check database to see updated timestamp and FS usage" TC13
 fi
 }
@@ -129,7 +129,7 @@ fi
 TC15(){
 echo "Erase wifi credentials (TP-LINK_66150A is: 6350 5931)"
 if [ $# -eq 0 ]; then
-python ../../aws/w2.py esp8266/control test:clrw >>$test_log
+python ../../aws/w2.py thing42/control test:clrw >>$test_log
 testcase "check the logs from Izi: should show something" TC15
 fi
 }
@@ -138,15 +138,15 @@ echo "Test alarm / led override"
 if [ $# -eq 0 ]; then
 echo "the led should go purple, then red (alarm), then gold"
 cd ../../izi-server/color
-./set_led.sh esp8266 FF00FF >>$test_log
+./set_led.sh thing42 FF00FF >>$test_log
 sleep 1
-./set_alarm.sh esp8266 on   >>$test_log
+./set_alarm.sh thing42 on   >>$test_log
 sleep 1
 echo "color should not change here"
-./set_led.sh esp8266 DAA520 >>$test_log
+./set_led.sh thing42 DAA520 >>$test_log
 sleep 3
 echo "color should change now"
-./set_alarm.sh esp8266 off  >>$test_log
+./set_alarm.sh thing42 off  >>$test_log
 cd ../../dev/izi8266
 testcase "result" TC16
 fi
@@ -168,7 +168,7 @@ fi
 TC19(){
 echo "FOTA: swap slot (back one version)"
 if [ $# -eq 0 ]; then
-../../aws/w2.py esp8266/control test:slot
+../../aws/w2.py thing42/control test:slot
 testcase "check the logs from IZI" TC19
 fi
 }

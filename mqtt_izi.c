@@ -28,8 +28,8 @@ extern void topic_received(MessageData *md);
 extern uint8_t wifi_alive;
 
 /* certs, key, and endpoint */
-extern char *ca_cert, *client_endpoint, *client_cert, *client_key;
-
+extern char *ca_cert, *client_cert, *client_key;
+extern char *MQTT_SUB_TOPIC, *MQTT_PUB_TOPIC;
 // control vars
 volatile uint8_t ssl_reset;
 volatile uint8_t shutdown; // indicate we want to properly shutdown tasks (FOTA needs 4k mallo)
@@ -44,8 +44,8 @@ MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
 
 xQueueHandle publish_queue;
 
-#define MQTT_PUB_TOPIC "esp8266/status"
-#define MQTT_SUB_TOPIC "esp8266/control"
+// AWS IoT client endpoint
+const char *client_endpoint = "a2ouryztz2hgke.iot.us-east-1.amazonaws.com";
 #define MQTT_PORT 8883
 
 
@@ -158,7 +158,7 @@ void tskmqttloop(void *pvParameters) {
 void tskmqttinit(void *pvParameters) {
 
     int ret = 0;//TODO remove me
-    char mqtt_client_id[20]; //17 should be sufficient TODO
+    static char mqtt_client_id[20]; //17 should be sufficient TODO
 
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
@@ -204,11 +204,11 @@ void tskmqttinit(void *pvParameters) {
         data.clientID.cstring = mqtt_client_id;
         data.username.cstring = NULL;
         data.password.cstring = NULL;
-        data.keepAliveInterval = 1000;
-        printf("Send MQTT connect ...\n");
+        data.keepAliveInterval = 2000;
+        IDEB printf("Send MQTT connect ...\n");
         ret = MQTTConnect(&client, &data);
         if (ret) {
-            printf("error sending MQTT connect: %d\n", ret);
+            IERR printf("error sending MQTT connect: %d\n", ret);
             ssl_destroy(ssl_conn);
             continue;
         }

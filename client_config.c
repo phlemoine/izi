@@ -1,5 +1,7 @@
-// AWS IoT client endpoint
-const char *client_endpoint = "a2ouryztz2hgke.iot.us-east-1.amazonaws.com";
+
+#define THING_ID "thing42"
+const char *MQTT_PUB_TOPIC = THING_ID"/status";
+const char *MQTT_SUB_TOPIC = THING_ID"/control";
 
 // AWS IoT device certificate (ECC)
 const char *client_cert =
