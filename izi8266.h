@@ -53,7 +53,6 @@
 // program const
 #define WEB_PORT "80"
 #define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"
-#define HOST_PATH    "/sampledir/"
 #define TEST_FILE_NAME    "test.txt" // <-- update next line too
 #define TEST_FILE_NAME_LEN 8 //  <-- update me if you update above
 #define TEMP_CODE_FILENAME "tmpcode.txt"

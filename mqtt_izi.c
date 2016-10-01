@@ -142,12 +142,13 @@ void tskmqttloop(void *pvParameters) {
         if (DISCONNECTED == MQTTYield(&client, 100))
             break;
     }
-    // if ssl dropped bcoz no wifi, exit graciously
-    if (ssl_reset && !wifi_alive) {
+    // if ssl dropped while wifi was up, reset
+    if (ssl_reset && wifi_alive) {
         IERR printf("%s: Connection dropped, request restart\n", __func__);
         sdk_system_restart();
     }
 
+    // if ssl dropped bcoz no wifi, exit graciously
     ssl_destroy(ssl_conn);
 
     IDEB printf("%s: exit -",__func__);
@@ -204,7 +205,7 @@ void tskmqttinit(void *pvParameters) {
         data.clientID.cstring = mqtt_client_id;
         data.username.cstring = NULL;
         data.password.cstring = NULL;
-        data.keepAliveInterval = 2000;
+        data.keepAliveInterval = 1000;
         IDEB printf("Send MQTT connect ...\n");
         ret = MQTTConnect(&client, &data);
         if (ret) {

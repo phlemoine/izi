@@ -1,1 +1,1 @@
-./test/cumul_results.sh |sort -k 5 |head -3 
+./test/cumul_results.sh $1 |sort -k 5 |head -3

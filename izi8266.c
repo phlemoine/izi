@@ -83,7 +83,7 @@ void hello() {
 
 void topic_received(MessageData *md) {
     MQTTMessage *message = md->message;//TODO save this..use macro
-    uint8_t i;
+    uint8_t i,e=0;
 
     IDEB printf("Received: ");
     for (i = 0; i < md->topic->lenstring.len; ++i)
@@ -136,6 +136,8 @@ void topic_received(MessageData *md) {
         hardware_release();   //for test, huh?
     } else if (!strncmp(message->payload, "test:rstw", 9)) {
         reset_waldo();
+    } else if (!strncmp(message->payload, "test:prgw", 9)) {
+        init_hardware(IZI_PROGWALDO);
     } else if (!strncmp(message->payload, "test:rsti", 9)) {
         sdk_system_restart();
     } else if (!strncmp(message->payload, "test:ldon", 9)) {
@@ -167,8 +169,10 @@ void topic_received(MessageData *md) {
 // huh, what?
     else {
         postfor_publish("unknown command");
+        e=1;
         IERR printf("Error: unknown command\n");
     }
+    if (!e) IDEB printf("success: command executed\n");
 }
 
 
@@ -226,10 +230,10 @@ void tsklauncher(void *pvParameters) {
                 != STATION_GOT_IP) {
                 wifi_alive=0;
                 while (!wait_wifi_connection()) {}
-                // wifi restored, reset if ssl connection was lost
-                if (ssl_reset)
-                    sdk_system_restart();
             }
+            // wifi still up or restored, reset if ssl connection was lost
+            if (ssl_reset)
+                sdk_system_restart();
 #ifdef DEBUG_AUDIO
 request_playback(TADA_FILE_NAME);
 #endif

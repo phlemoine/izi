@@ -2,6 +2,7 @@
 #define THING_ID "thing42"
 const char *MQTT_PUB_TOPIC = THING_ID"/status";
 const char *MQTT_SUB_TOPIC = THING_ID"/control";
+const char *server_path = "/"THING_ID"/";
 
 // AWS IoT device certificate (ECC)
 const char *client_cert =

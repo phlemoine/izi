@@ -261,6 +261,12 @@ int download_file( char* host, char* path, char* file) {
     return s;
 }
 
+char *get_path_name() {
+    // return path name based on thing id, such that thing425 fetches files from thing4/2/5
+    extern char* server_path;
+    return server_path;
+}
+
 void tskdownload(void* pvParameters) {
   IDEB printf("%s: started -",__func__);
   IDEB print_mem_status("");
@@ -278,7 +284,7 @@ void tskdownload(void* pvParameters) {
     IDEB print_mem_status(__func__);
     IDEB print_fs_info(__func__);
     IDEB printf("%s: downloading %s\n",__func__,item.filename);
-    rc = download_file (HOST_ADDRESS, HOST_PATH, item.filename);
+    rc = download_file (HOST_ADDRESS, get_path_name(), item.filename);
     IDEB printf("%s: File %s download: %s (rc=%d)\n",__func__,item.filename,(rc>0?"success":"failed"),rc);
     IDEB print_fs_info(__func__);
     if ( (rc>0) && (item.callback) ) {

@@ -1,6 +1,7 @@
 #ifndef _H_HARDWARE_H
 #define _H_HARDWARE_H
-typedef enum { IZI_STARTUP, IZI_AUDIO, IZI_LED, IZI_UART, IZI_DOWNLOAD } izi_hw_mode_t;
+typedef enum { IZI_STARTUP, IZI_AUDIO, IZI_LED, IZI_UART, IZI_DOWNLOAD, IZI_PROGWALDO
+ } izi_hw_mode_t;
 bool init_hardware(izi_hw_mode_t);
 bool hardware_release();
 

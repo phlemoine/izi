@@ -96,6 +96,21 @@ bool init_hardware(izi_hw_mode_t mode)
     case IZI_DOWNLOAD:
         // just acquire sema
     break;
+    case IZI_PROGWALDO:
+        // programming (BL) requires
+        //  GPIO0 down              <- that's pin 13
+        //  reset down and then up  <- that's pin 14
+        //  GPIO2 up                <- no pin, but pulled up on board
+        //  GPIO15 down             <- that's pin 3, RX0
+        gpio_enable(14, GPIO_OUTPUT);
+        gpio_enable(13, GPIO_OUTPUT);
+        gpio_enable(3,  GPIO_OUTPUT);
+        gpio_write(14, 0); // reset and keep in reset
+        gpio_write(13, 0); // set boot config
+        gpio_write(3,  0); // again
+        vTaskDelay(300 / portTICK_RATE_MS);
+        gpio_write(14, 1); // release reset
+    break;
     default:
         return  false;
     break;
@@ -107,8 +122,6 @@ bool hardware_release()
 {
     hardware_audio_amp_off();
     hardware_led_ctrl_off();
-    gpio_enable(3, GPIO_OUTPUT);
-    gpio_write(3,0); // allow for waldo programming
     return (xSemaphoreGive(xSemaphore_i2s_pins) == pdTRUE);
 }
 
