@@ -10,6 +10,7 @@
 #include <espressif/esp_wifi.h>
 #include <espressif/esp_sta.h>
 
+#include "client_config.h"
 #include "mqtt_izi.h"
 #include "wifi.h"
 #include "izi8266.h"
@@ -28,8 +29,9 @@
 extern void topic_received(MessageData *md);
 
 /* certs, key, and endpoint */
-extern char *ca_cert, *client_cert, *client_key;
-extern char *MQTT_SUB_TOPIC, *MQTT_PUB_TOPIC;
+extern char *ca_cert;
+//, *client_cert, *client_key;
+//extern char *MQTT_SUB_TOPIC, *MQTT_PUB_TOPIC;
 // control vars
 volatile uint8_t ssl_reset;
 volatile uint8_t shutdown; // indicate we want to properly shutdown tasks (FOTA needs 4k mallo)
@@ -135,7 +137,7 @@ void tskmqttloop(void *pvParameters) {
             message.dup = 0;
             message.qos = QOS1;
             message.retained = 0;
-            if (SUCCESS != MQTTPublish(&client, MQTT_PUB_TOPIC, &message)) {
+            if (SUCCESS != MQTTPublish(&client, get_pub_topic(), &message)) {
                 IERR printf("error while publishing MQTT message\n");
                 ssl_reset=1;
                 break;
@@ -184,8 +186,8 @@ void tskmqttinit(void *pvParameters) {
         ssl_reset = 0;
         ssl_init(ssl_conn);
         ssl_conn->ca_cert_str = ca_cert;
-        ssl_conn->client_cert_str = client_cert;
-        ssl_conn->client_key_str = client_key;
+        ssl_conn->client_cert_str = get_client_cert();
+        ssl_conn->client_key_str = get_client_key();
 
         NewNetwork(&network);
         network.mqttread = mqtt_ssl_read;
@@ -226,7 +228,7 @@ void tskmqttinit(void *pvParameters) {
         break;
     }
 
-    MQTTSubscribe(&client, MQTT_SUB_TOPIC, QOS1, topic_received);
+    MQTTSubscribe(&client, get_sub_topic(), QOS1, topic_received);
 
     sdk_system_restoreclock();
 

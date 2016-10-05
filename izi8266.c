@@ -79,7 +79,7 @@ void hello() {
 
     postfor_publish(msg);
 
-    snprintf(msg, sizeof(msg), "%s%s",__DATE__,__TIME__);
+    snprintf(msg, sizeof(msg), "bTime:%s %s",__DATE__,__TIME__);
     postfor_publish(msg);
 }
 

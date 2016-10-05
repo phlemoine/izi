@@ -261,11 +261,7 @@ int download_file( char* host, char* path, char* file) {
     return s;
 }
 
-char *get_path_name() {
-    // return path name based on thing id, such that thing425 fetches files from thing4/2/5
-    extern char* server_path;
-    return server_path;
-}
+extern char *get_path_name();
 
 void tskdownload(void* pvParameters) {
   IDEB printf("%s: started -",__func__);
