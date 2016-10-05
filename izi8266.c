@@ -183,7 +183,7 @@ void tsklauncher(void *pvParameters) {
     IDEB print_mem_status("");
 
 // launch audio and wait for completion
-//    request_playback(TADA_FILE_NAME);
+    request_playback(TADA_FILE_NAME);
 
 // init wifi
     init_wifi();
@@ -239,34 +239,6 @@ void tsklauncher(void *pvParameters) {
 #ifdef DEBUG_AUDIO
 //request_playback(TADA_FILE_NAME);
 //ws2812_control_color(tick%2?"o":"d");
-switch( (tick)%4) {
-case 0:
-    SET_MASK_BITS(I2S.CONF,I2S_CONF_TX_RESET);
-    CLEAR_MASK_BITS(I2S.CONF, I2S_CONF_TX_START);
-    I2S.CONF = SET_FIELD(I2S.CONF, I2S_CONF_BCK_DIV, 0);
-    I2S.CONF = SET_FIELD(I2S.CONF, I2S_CONF_CLKM_DIV, 0);
-break;
-case 1:
-    SET_MASK_BITS(I2S.CONF,
-                  ((48&I2S_CONF_CLKM_DIV_M)<<I2S_CONF_CLKM_DIV_S)| 
-                  ((1&I2S_CONF_BCK_DIV_M)<<I2S_CONF_BCK_DIV_S));
-    SET_MASK_BITS(I2S.CONF, I2S_CONF_TX_START);
-    CLEAR_MASK_BITS(I2S.CONF, I2S_CONF_RESET_MASK);
-break;
-case 2:
-    SET_MASK_BITS(I2S.CONF,I2S_CONF_TX_RESET);
-    CLEAR_MASK_BITS(I2S.CONF, I2S_CONF_TX_START);
-    I2S.CONF = SET_FIELD(I2S.CONF, I2S_CONF_BCK_DIV, 0);
-    I2S.CONF = SET_FIELD(I2S.CONF, I2S_CONF_CLKM_DIV, 0);
-break;
-case 3:
-    CLEAR_MASK_BITS(I2S.CONF, I2S_CONF_RESET_MASK);
-    SET_MASK_BITS(I2S.CONF,
-                  ((52&I2S_CONF_CLKM_DIV_M)<<I2S_CONF_CLKM_DIV_S)| 
-                  ((6&I2S_CONF_BCK_DIV_M)<<I2S_CONF_BCK_DIV_S));
-    SET_MASK_BITS(I2S.CONF, I2S_CONF_TX_START);
-break;
-}
 #endif
         }
 
