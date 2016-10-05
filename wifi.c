@@ -29,6 +29,15 @@
 
 volatile uint8_t wifi_alive = 0;
 
+
+uint8_t get_wifi_alive() {
+  return wifi_alive;
+}
+void set_wifi_alive(uint8_t status) {
+  wifi_alive=status;
+  printf("%s: wifi is %s\n",__func__,status?"alive":"dead");
+}
+
 int wait_wifi_connection() {
     uint8_t status = 0;
     uint8_t retries = 60;
@@ -62,16 +71,16 @@ int wait_wifi_connection() {
     // are we connected ?
     if ((status = sdk_wifi_station_get_connect_status())
             == STATION_GOT_IP) {
-        if (wifi_alive == 0) {
+        if (!get_wifi_alive()) {
             ws2812_control_color(COLOR_CONNECTED);
             IDEB printf("WiFi: Connected\n");
-            wifi_alive = 1;
+            set_wifi_alive(1);
         }
     }
 
     IDEB printf("%s: exit -", __func__);
     IDEB print_mem_status(NULL);
-    return wifi_alive;
+    return get_wifi_alive();
 }
 
 void goto_ap_mode() {

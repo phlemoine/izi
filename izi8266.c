@@ -41,7 +41,6 @@
 
 
 
-extern uint8_t wifi_alive;
 extern uint8_t ssl_reset;
 
 void  test_file_task(void* pvParameters)
@@ -78,6 +77,9 @@ void hello() {
         close(fdr);
     }
 
+    postfor_publish(msg);
+
+    snprintf(msg, sizeof(msg), "%s%s",__DATE__,__TIME__);
     postfor_publish(msg);
 }
 
@@ -181,21 +183,21 @@ void tsklauncher(void *pvParameters) {
     IDEB print_mem_status("");
 
 // launch audio and wait for completion
-    request_playback(TADA_FILE_NAME);
+//    request_playback(TADA_FILE_NAME);
 
 // init wifi
     init_wifi();
 // wait for wifi to connect and exit
     vTaskDelay(6000 / portTICK_RATE_MS);
 // init mqtt
-#ifndef DEBUG_AUDIO
+#ifndef DEBUG_NO_START_MQTT
     if (xTaskCreate(&tskmqttinit, (int8_t *) "tskmqttinit", 1536, NULL, PRIO_MQTT, NULL)
        !=pdPASS) { printf("Error in creating init task\n"); sdk_system_restart(); }
 #endif
 // wait for mqtt to be initialized and exit
     vTaskDelay(13000 / portTICK_RATE_MS);
 
-#ifndef DEBUG_AUDIO
+#ifndef DEBUG_NO_START_MQTT
     if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop",400/* 300*/, NULL, PRIO_MQTT, NULL)
        !=pdPASS) { IERR printf("Error in creating loop task\n"); sdk_system_restart(); }
 #endif
@@ -213,7 +215,7 @@ void tsklauncher(void *pvParameters) {
     IDEB print_mem_status("");
 
     for(;;) {
-        if (!wifi_alive) {
+        if (!get_wifi_alive()) {
             vTaskDelay(1000 / portTICK_RATE_MS);
             continue;
         }
@@ -228,14 +230,43 @@ void tsklauncher(void *pvParameters) {
             //check wifi status
             if (sdk_wifi_station_get_connect_status()
                 != STATION_GOT_IP) {
-                wifi_alive=0;
+                set_wifi_alive(0);
                 while (!wait_wifi_connection()) {}
             }
             // wifi still up or restored, reset if ssl connection was lost
             if (ssl_reset)
                 sdk_system_restart();
 #ifdef DEBUG_AUDIO
-request_playback(TADA_FILE_NAME);
+//request_playback(TADA_FILE_NAME);
+//ws2812_control_color(tick%2?"o":"d");
+switch( (tick)%4) {
+case 0:
+    SET_MASK_BITS(I2S.CONF,I2S_CONF_TX_RESET);
+    CLEAR_MASK_BITS(I2S.CONF, I2S_CONF_TX_START);
+    I2S.CONF = SET_FIELD(I2S.CONF, I2S_CONF_BCK_DIV, 0);
+    I2S.CONF = SET_FIELD(I2S.CONF, I2S_CONF_CLKM_DIV, 0);
+break;
+case 1:
+    SET_MASK_BITS(I2S.CONF,
+                  ((48&I2S_CONF_CLKM_DIV_M)<<I2S_CONF_CLKM_DIV_S)| 
+                  ((1&I2S_CONF_BCK_DIV_M)<<I2S_CONF_BCK_DIV_S));
+    SET_MASK_BITS(I2S.CONF, I2S_CONF_TX_START);
+    CLEAR_MASK_BITS(I2S.CONF, I2S_CONF_RESET_MASK);
+break;
+case 2:
+    SET_MASK_BITS(I2S.CONF,I2S_CONF_TX_RESET);
+    CLEAR_MASK_BITS(I2S.CONF, I2S_CONF_TX_START);
+    I2S.CONF = SET_FIELD(I2S.CONF, I2S_CONF_BCK_DIV, 0);
+    I2S.CONF = SET_FIELD(I2S.CONF, I2S_CONF_CLKM_DIV, 0);
+break;
+case 3:
+    CLEAR_MASK_BITS(I2S.CONF, I2S_CONF_RESET_MASK);
+    SET_MASK_BITS(I2S.CONF,
+                  ((52&I2S_CONF_CLKM_DIV_M)<<I2S_CONF_CLKM_DIV_S)| 
+                  ((6&I2S_CONF_BCK_DIV_M)<<I2S_CONF_BCK_DIV_S));
+    SET_MASK_BITS(I2S.CONF, I2S_CONF_TX_START);
+break;
+}
 #endif
         }
 
@@ -280,7 +311,7 @@ void user_init(void) {
     IDEB print_mem_status(__func__);
 
 // init tasks
-    xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 200, NULL, PRIO_LAUNCHER, NULL);
+    xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 210, NULL, PRIO_LAUNCHER, NULL);
 }
 /*
 void sdk_user_rf_pre_init(void)

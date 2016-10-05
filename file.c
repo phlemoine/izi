@@ -21,6 +21,7 @@
 
 #include "izi8266.h"
 #include "file.h"
+#include "wifi.h"
 #include "hardware.h"
 
 // check TCP_WND value
@@ -36,7 +37,6 @@ typedef struct {
 } download_queue_item_t;
 
 extern spiffs fs;
-extern uint8_t wifi_alive;
 
 // code
 bool file_exists(char* filename)
@@ -116,7 +116,7 @@ int open_and_connect_socket(char* host, char* path, char* file) {
 
     IDEB printf ("%s: Download file %s\n",__func__,file);
 
-    while (wifi_alive && failures<=10) {
+    while (get_wifi_alive() && failures<=10) {
         IDEB2 printf("%s: Running DNS lookup for %s...\n", __func__, host);
         err = getaddrinfo(host, WEB_PORT, &hints, &res);
 
@@ -275,7 +275,7 @@ void tskdownload(void* pvParameters) {
   int rc=0;
   while (xQueueReceive(download_queue, &item, portMAX_DELAY ) == pdTRUE) {
     // check if wifi alive. if not, requeue item and wait 20 sec
-    if (!wifi_alive) {
+    if (!get_wifi_alive()) {
         xQueueSendToBack(download_queue, &item, 0); //repost mess in q
         vTaskDelay(20000 / portTICK_RATE_MS);
         continue;

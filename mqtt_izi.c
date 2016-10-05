@@ -11,6 +11,7 @@
 #include <espressif/esp_sta.h>
 
 #include "mqtt_izi.h"
+#include "wifi.h"
 #include "izi8266.h"
 
 #include <paho_mqtt_c/MQTTESP8266.h>
@@ -25,7 +26,6 @@
 #endif
 
 extern void topic_received(MessageData *md);
-extern uint8_t wifi_alive;
 
 /* certs, key, and endpoint */
 extern char *ca_cert, *client_cert, *client_key;
@@ -33,6 +33,8 @@ extern char *MQTT_SUB_TOPIC, *MQTT_PUB_TOPIC;
 // control vars
 volatile uint8_t ssl_reset;
 volatile uint8_t shutdown; // indicate we want to properly shutdown tasks (FOTA needs 4k mallo)
+volatile uint8_t mqtt_connected=0;
+
 // mqtt stack
 static SSLConnection _ssl_conn;
 static SSLConnection *ssl_conn=&_ssl_conn;
@@ -111,6 +113,7 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
 
 void tskmqttloop(void *pvParameters) {
 
+    int ret;
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
 
@@ -118,7 +121,7 @@ void tskmqttloop(void *pvParameters) {
 
         char msg[PUB_MSG_MAX_SIZE];
         while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
-            if (!wifi_alive) {
+            if (!get_wifi_alive() || !mqtt_connected) {
                 xQueueSendToBack(publish_queue, msg,0); //repost mess in q
                 vTaskDelay(20000 / portTICK_RATE_MS);
                 continue;
@@ -139,11 +142,11 @@ void tskmqttloop(void *pvParameters) {
            }
         }
 
-        if (DISCONNECTED == MQTTYield(&client, 100))
+        if ((ret = MQTTYield(&client, 100)) == DISCONNECTED)
             break;
     }
     // if ssl dropped while wifi was up, reset
-    if (ssl_reset && wifi_alive) {
+    if (ssl_reset && get_wifi_alive()) {
         IERR printf("%s: Connection dropped, request restart\n", __func__);
         sdk_system_restart();
     }
@@ -158,7 +161,7 @@ void tskmqttloop(void *pvParameters) {
 
 void tskmqttinit(void *pvParameters) {
 
-    int ret = 0;//TODO remove me
+    int ret = 0;
     static char mqtt_client_id[20]; //17 should be sufficient TODO
 
     IDEB printf("%s: started -", __func__);
@@ -173,7 +176,7 @@ void tskmqttinit(void *pvParameters) {
     IDEB printf("Connecting with MQTT client id = %s\n",mqtt_client_id);
 
     for(;;) {
-        if (!wifi_alive) {
+        if (!get_wifi_alive()) {
             vTaskDelay(1000 / portTICK_RATE_MS);
             continue;
         }
@@ -194,6 +197,11 @@ void tskmqttinit(void *pvParameters) {
         if (ret) {
             IERR printf("error connecting to MQTT server: %d\n", ret);
             ssl_destroy(ssl_conn);
+            if (ret==-82) {
+                // if err -82 happens 3 times, ssl_connect will eventually
+                // fail internally on err -17168 and -24960 and never return
+                sdk_system_restart();
+            }
             continue;
         }
         NewMQTTClient(&client, &network, 5000, mqtt_buf, MQTT_BUF_SIZE,
@@ -213,6 +221,7 @@ void tskmqttinit(void *pvParameters) {
             ssl_destroy(ssl_conn);
             continue;
         }
+        mqtt_connected=1;
         IDEB printf("MQTT: Connected\n");
         break;
     }

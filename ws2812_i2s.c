@@ -37,6 +37,9 @@ void tskws2812 (void *pvParameters)
             IDEB printf("red:%x,green:%x,blue:%x\n",colour.red,colour.green,colour.blue);
             ws2812_i2s_init(LED_NUMBER);
             ws2812_i2s_update(&colour);
+            // after spending several days debugging, the only option was to set the led color twice
+            ws2812_i2s_init(LED_NUMBER);
+            ws2812_i2s_update(&colour);
             vTaskDelay(100 / portTICK_RATE_MS); // looks like we should not shut the led off too rapidly
             hardware_release();
         }

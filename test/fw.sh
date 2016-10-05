@@ -10,7 +10,7 @@ sudo cp firmware/izi8266.bin /var/www/html/thing42/izi.bin
 #../../aws/w2.py thing42/control test:dwlfhllo.wav
 #read -p "wait for completion"
 
-echo "download amd copy FW to flash and run it"
+echo "download and copy FW to flash and run it"
 ../../aws/w2.py thing42/control test:fotaizi.bin
 read -p "wait for completion"
 sudo rm /var/www/html/thing42/izi.bin

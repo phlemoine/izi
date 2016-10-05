@@ -5,8 +5,6 @@
 
 #define REUSE_DMA_BUF 1
 
-#include "esp/uart.h"
-
 #include <string.h>
 
 #include "FreeRTOS.h"
@@ -95,6 +93,8 @@ static inline bool init_descriptors_list()
     // because there's always a buffer that is being used by the DMA subsystem
     // *right now* and we don't want to be able to write to that simultaneously
     dma_queue = xQueueCreate(max- 1, sizeof(uint8_t*));
+    if (!dma_queue) return false;
+
     return true;
 }
 
@@ -138,6 +138,11 @@ static bool play_data(int fd, int chan)
         IERR printf("Couldn't get free blocks to push data\n");
         return false;
     }
+    if (!curr_dma_buf) {
+        IERR printf("got a null pointer !!\n");
+        return false;
+    }
+
     // convert 1 channel to 2 channels on the fly
     // by inserting a null word every other word
 
@@ -186,7 +191,6 @@ static bool play_data(int fd, int chan)
 
 int playback_wav(char *filename) {
 
-    int rc=0;
     int fdr = open(filename, O_RDONLY);
     IDEB printf("playback wav file %s: fdr=%d\n",filename, fdr);
     if (fdr<0) return fdr;
@@ -221,8 +225,6 @@ int playback_wav(char *filename) {
     if (!init_hardware(IZI_AUDIO))
         return -9999;
 
-//vPortEnterCritical();
-
     if (!init_descriptors_list() ) { 
         IERR printf("%s: error init_descriptors\n",__func__);
         close(fdr);
@@ -232,38 +234,31 @@ int playback_wav(char *filename) {
     }
     // init dma and i2s port
     i2s_clock_div_t clock_div = i2s_get_clock_div(wav_header.sample_rate * 2 * 16);
-    IDEB2 printf("i2s clock dividers, bclk=%d, clkm=%d\n", clock_div.bclk_div, clock_div.clkm_div);
+    IDEB2 printf("i2s clock dividers, bclk=%d, clkm=%d\n",
+                  clock_div.bclk_div, clock_div.clkm_div);
     i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};
     i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
-    i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
     hardware_audio_amp_on();
-    vTaskDelay(200 / portTICK_RATE_MS);
     underrun_counter = 0;
-//sdk_system_update_cpu_freq(160);
 //vTaskSuspendAll (); <-- WDT
 //sdk_system_overclock();
     i2s_dma_start(dma_block_list);
-//hardware_audio_amp_on();
     while (play_data(fdr,wav_header.num_channels)) {};
+    i2s_dma_stop();
     // shutdown amp as early as possible
     hardware_audio_amp_off();
-
-//vPortExitCritical();
-
-    i2s_dma_stop();
 //sdk_system_restoreclock();
-//sdk_system_update_cpu_freq(80);
 //xTaskResumeAll ();
 
+    // tear everything done before returning sema in case of error
     clear_descriptors_list();
     vQueueDelete(dma_queue);// shouldnt we keep the queue at all time TODO
     close(fdr);
-
     if (!hardware_release())
         return -9998;
 
     IDEB printf("underrun counter: dma: %d\n", underrun_counter);
-    return rc;
+    return 0;
 }
 
 
@@ -277,6 +272,7 @@ bool request_playback(char* filename){
     }
     return true;
 }
+
 void tskplaywav(void *pvParameters) {
 
   char filename[FILE_NAME_SIZE];
@@ -289,12 +285,11 @@ void tskplaywav(void *pvParameters) {
     IDEB print_mem_status(__func__);
     if (!file_exists(filename))
     {
+        IDEB printf("%s: File %s: requesting download\n",__func__,filename);
         request_download_cb(filename,request_playback);
-        IDEB printf("%s: File %s download requested\n",__func__,filename);
     }
     else
     {
-        IDEB print_mem_status(__func__);
         IDEB2 printf("%s: play %s\n",__func__,filename);
         playback_wav(filename);
 #ifdef DEBUG_FILE_SYSTEM_SLOW

@@ -23,6 +23,8 @@ critical features
   handle certificate provisioning
   AP configuration
     update phone app with new protocol (sftp->socket)
+  re-enable TADA at startup
+  cleanup izi code- kept for future reference
 
 critical bugs
   bug 3: audio quality is real crap

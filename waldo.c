@@ -197,7 +197,8 @@ void tskwaldo(void *pvParameters)
         while(receive_message(MAX_WAIT_MS)); // wait for full message to be received or timeout
 
         gpio_write(GPIO_MAIN_TO_WALDO_RTS_MAIN_SIDE, 1);
-	hardware_release();// give sema
+        hardware_release();// give sema
+        vTaskDelay(1000 / portTICK_RATE_MS); //TODO what for ?
         IDEB printf("%s: %d: ok: closing rx/tx loop -", __func__, xTaskGetTickCount());
         IDEB print_mem_status("");
         vTaskDelay(50 / portTICK_RATE_MS);
