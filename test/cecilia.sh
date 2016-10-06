@@ -1,17 +1,17 @@
-if [ $# -eq 1 ]; then
-  cnt=$1
-else
-  cnt=10
+if [ $# -lt 2 ]; then
+  echo "usage: thing_id cnt"
 fi
+
+cnt=$2
 
 for (( i=0 ; i<$cnt ; i++ ))
 do
-  python ../../aws/w2.py thing42/control test:cole
+  python ../../aws/w2.py $1/control test:cole
   sleep 1
-  python ../../aws/w2.py thing42/control test:colt
+  python ../../aws/w2.py $1/control test:colt
   sleep 1
-  python ../../aws/w2.py thing42/control test:coll
+  python ../../aws/w2.py $1/control test:coll
   sleep 1
 done
-python ../../aws/w2.py thing42/control test:rgb0x000000
+python ../../aws/w2.py $1/control test:rgb0x000000
 
