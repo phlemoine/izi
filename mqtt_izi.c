@@ -150,7 +150,7 @@ void tskmqttloop(void *pvParameters) {
     // if ssl dropped while wifi was up, reset
     if (ssl_reset && get_wifi_alive()) {
         IERR printf("%s: Connection dropped, request restart\n", __func__);
-        sdk_system_restart();
+        izi_system_restart(ERROR_MQTT_CONN_DROPPED);
     }
 
     // if ssl dropped bcoz no wifi, exit graciously
@@ -202,7 +202,7 @@ void tskmqttinit(void *pvParameters) {
             if (ret==-82) {
                 // if err -82 happens 3 times, ssl_connect will eventually
                 // fail internally on err -17168 and -24960 and never return
-                sdk_system_restart();
+                izi_system_restart(ERROR_82_MQTT_CONNECT);
             }
             continue;
         }

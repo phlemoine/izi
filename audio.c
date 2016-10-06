@@ -159,15 +159,10 @@ static bool play_data(int fd, int chan)
         for (int i=DMA_BUFFER_SIZE/2-2; i>=0; i-=2) {
           curr_dma_buf[i*2]  =curr_dma_buf[i];
           curr_dma_buf[i*2+1]=curr_dma_buf[i+1];
-//          curr_dma_buf[i*2]=0;
-//          curr_dma_buf[i*2]=0;
 
-/*
- * enabling this code makes sound cracking
-          curr_dma_buf[i*2+2]=curr_dma_buf[i];
-          curr_dma_buf[i*2+3]=curr_dma_buf[i+1];
-*/
-
+// enabling this code makes sound cracking
+//        curr_dma_buf[i*2+2]=curr_dma_buf[i];
+//        curr_dma_buf[i*2+3]=curr_dma_buf[i+1];
           curr_dma_buf[i*2+2]=0;
           curr_dma_buf[i*2+3]=0;
         }
@@ -237,8 +232,8 @@ int playback_wav(char *filename) {
     IDEB2 printf("i2s clock dividers, bclk=%d, clkm=%d\n",
                   clock_div.bclk_div, clock_div.clkm_div);
     i2s_pins_t i2s_pins = {.data = true, .clock = true, .ws = true};
-    i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
     hardware_audio_amp_on();
+    i2s_dma_init(dma_isr_handler, clock_div, i2s_pins);
     underrun_counter = 0;
 //vTaskSuspendAll (); <-- WDT
 //sdk_system_overclock();

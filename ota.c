@@ -102,7 +102,7 @@ static void swap_slot() {
         vPortExitCritical();
         IERR printf("OTA failed to set new rboot slot\n");
     } else {
-        sdk_system_restart();
+        izi_system_restart(RESTART_OK_OTA_SWAP_SLOT);
     }
 }
 
@@ -151,7 +151,7 @@ static void tskfota(void* pvParameters) { // pvParameters must be freed up by rx
         swap_slot();
     ws2812_control_color(COLOR_FOTAFAILED);
     IERR printf("oops we may be running empty... restarting...\n");
-    sdk_system_restart();
+    izi_system_restart(ERROR_OTA_FAILED);
 
     vTaskDelete(NULL);
 }

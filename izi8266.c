@@ -42,6 +42,7 @@
 
 
 extern uint8_t ssl_reset;
+extern uint8_t mqtt_connected;
 
 void  test_file_task(void* pvParameters)
 {
@@ -141,7 +142,7 @@ void topic_received(MessageData *md) {
     } else if (!strncmp(message->payload, "test:prgw", 9)) {
         init_hardware(IZI_PROGWALDO);
     } else if (!strncmp(message->payload, "test:rsti", 9)) {
-        sdk_system_restart();
+        izi_system_restart(ERROR_TEST_RESTART);
     } else if (!strncmp(message->payload, "test:ldon", 9)) {
         hardware_led_ctrl_on();
     } else if (!strncmp(message->payload, "test:ldof", 9)) {
@@ -192,14 +193,13 @@ void tsklauncher(void *pvParameters) {
 // init mqtt
 #ifndef DEBUG_NO_START_MQTT
     if (xTaskCreate(&tskmqttinit, (int8_t *) "tskmqttinit", 1536, NULL, PRIO_MQTT, NULL)
-       !=pdPASS) { printf("Error in creating init task\n"); sdk_system_restart(); }
-#endif
+       !=pdPASS) { IERR printf("Error in creating init task\n"); izi_system_restart(ERROR_TSK_CREATE); }
 // wait for mqtt to be initialized and exit
     vTaskDelay(13000 / portTICK_RATE_MS);
+    if (!mqtt_connected) { IERR printf("MQTT didnt connect in 13secs"); izi_system_restart(ERROR_DIDNT_CONNECT); }
 
-#ifndef DEBUG_NO_START_MQTT
     if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop",400/* 300*/, NULL, PRIO_MQTT, NULL)
-       !=pdPASS) { IERR printf("Error in creating loop task\n"); sdk_system_restart(); }
+       !=pdPASS) { IERR printf("Error in creating loop task\n"); izi_system_restart(ERROR_TSK_CREATE); }
 #endif
 
     init_waldo();
@@ -235,7 +235,7 @@ void tsklauncher(void *pvParameters) {
             }
             // wifi still up or restored, reset if ssl connection was lost
             if (ssl_reset)
-                sdk_system_restart();
+                izi_system_restart(ERROR_SSL_RESET);
 #ifdef DEBUG_AUDIO
 //request_playback(TADA_FILE_NAME);
 //ws2812_control_color(tick%2?"o":"d");
@@ -284,6 +284,10 @@ void user_init(void) {
 
 // init tasks
     xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 210, NULL, PRIO_LAUNCHER, NULL);
+}
+
+void izi_system_restart(RESTART_REASON_t code){
+  sdk_system_restart();
 }
 /*
 void sdk_user_rf_pre_init(void)

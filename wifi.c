@@ -199,7 +199,7 @@ void tskapmode (void *pvParameters) {
     goto_ap_mode();
     receive_config();
     vTaskDelay(10000 / portTICK_RATE_MS);
-    sdk_system_restart();
+    izi_system_restart(RESTART_WIFI_CONFIG);
 }
 
 void getconfig_ap_mode(void) {

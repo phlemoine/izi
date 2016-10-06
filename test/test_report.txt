@@ -4183,3 +4183,71 @@ TC10 FAILED izi was frozen and got unblocked by an automatic reset
 Thu Oct  6 02:58:43 UTC 2016
 commit 9c44004f5f7054424d0d0c54c0dc39d451ab8f45
 TC10 PASSED
+
+Thu Oct  6 03:00:30 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC1 PASSED
+
+Thu Oct  6 03:01:12 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC18 PASSED
+
+Thu Oct  6 03:04:12 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC14 PASSED
+
+Thu Oct  6 03:06:05 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC18 PASSED
+
+Thu Oct  6 03:12:27 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC18 PASSED
+
+Thu Oct  6 03:22:18 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC1 PASSED
+
+Thu Oct  6 03:22:29 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC14 PASSED
+
+Thu Oct  6 05:32:36 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC18 PASSED
+
+Thu Oct  6 17:59:55 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC14 PASSED
+
+Thu Oct  6 18:00:48 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC14 PASSED
+
+Thu Oct  6 18:02:16 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC14 PASSED
+
+Thu Oct  6 18:32:43 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC14 PASSED
+
+Thu Oct  6 20:39:27 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC1 waiting results
+
+Thu Oct  6 20:39:57 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC13 FAILED lst seen field not updated
+
+Thu Oct  6 20:46:30 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC13 PASSED
+
+Thu Oct  6 21:02:30 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC1 PASSED
+
+Thu Oct  6 21:15:20 UTC 2016
+commit 0b1a9d1da6b9a3af0d7834b9373e1bd9dbc5793a
+TC16 PASSED

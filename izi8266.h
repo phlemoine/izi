@@ -61,6 +61,19 @@
 //helpers
 void print_mem_status(const char* s);
 
+typedef enum RESTART_REASON {
+    ERROR_TEST_RESTART,
+    ERROR_TSK_CREATE,
+    ERROR_DIDNT_CONNECT,
+    ERROR_SSL_RESET,
+    ERROR_MQTT_CONN_DROPPED,
+    ERROR_82_MQTT_CONNECT,
+    RESTART_OK_OTA_SWAP_SLOT,
+    ERROR_OTA_FAILED,
+    RESTART_WIFI_CONFIG
+} RESTART_REASON_t;
+void izi_system_restart(RESTART_REASON_t);
+
 #if 1
 #define IZI_MALLOC pvPortMalloc
 #define IZI_FREE   vPortFree
