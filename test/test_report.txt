@@ -4104,3 +4104,18 @@ TC1 PASSED
 Wed Oct  5 14:09:28 UTC 2016
 commit 05fb116f91041ebdf08a06dc092b1b9895c07613
 TC14 PASSED
+
+Thu Oct  6 01:47:38 UTC 2016
+commit fbc632995ce5af5fa01c36e0717b12991c728c58
+TC19 FAILED could be that slot1 is not programmed
+
+Thu Oct  6 01:49:06 UTC 2016
+commit fbc632995ce5af5fa01c36e0717b12991c728c58
+TC18 FAILED might be erasing too much ... including cert
+
+Thu Oct  6 02:00:28 UTC 2016
+commit fbc632995ce5af5fa01c36e0717b12991c728c58
+
+Thu Oct  6 02:21:35 UTC 2016
+commit fbc632995ce5af5fa01c36e0717b12991c728c58
+TC19 PASSED

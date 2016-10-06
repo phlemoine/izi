@@ -22,7 +22,7 @@
 #define COLOR_INVALID_CONFIG  "b"
 #define COLOR_CONNECTING_ON   "y"
 #define COLOR_CONNECTING_OFF  "Y"
-#define COLOR_CONNECTED       "g"
+#define COLOR_CONNECTED       "Y"
 #define COLOR_FOTA_IN_PROCESS "y"
 #define COLOR_FOTAFAILED      "p"
 

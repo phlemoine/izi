@@ -22,7 +22,7 @@
 //#pragma message SECTOR_SIZE <-- used in this code
 
 // use this as relative to base and substract the 0x2000 offset where code starts
-#define MAX_ADDRESS 0xf8000 // looks like some data are at this address
+#define MAX_ADDRESS 0xf7000 // f7 is certificate location, f8: looks like some data are at this address
 #define MAX_IMAGE_SIZE_TOTAL         0x100000 // that is 1MB
 #define MAX_IMAGE_SIZE               (MAX_ADDRESS-0x2000)
 

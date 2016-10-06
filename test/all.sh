@@ -168,7 +168,7 @@ fi
 TC19(){
 echo "FOTA: swap slot (back one version)"
 if [ $# -eq 0 ]; then
-../../aws/w2.py thing42/control test:slot
+../../aws/w2.py thing41/control test:slot
 testcase "check the logs from IZI" TC19
 fi
 }
