@@ -136,6 +136,6 @@ void init_ws2812(void)
 #ifdef DEBUG_AUDIO
     xTaskCreate(&tskws2812, (signed char *)"tskws2812", 300, NULL, PRIO_WS2812, NULL);
 #else
-    xTaskCreate(&tskws2812, (signed char *)"tskws2812", 144, NULL, PRIO_WS2812, NULL);
+    xTaskCreate(&tskws2812, (signed char *)"tskws2812", STACK_WS2812, NULL, PRIO_WS2812, NULL);
 #endif
 }

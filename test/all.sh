@@ -45,7 +45,7 @@ fi
 TC4(){
 echo "check IZI log:downloading files for playback"
 if [ $# -eq 0 ]; then
-./test/load-fs2.sh $thing_id >>$test_log
+./test/load-fs.sh $thing_id >>$test_log
 testcase "did all the file downloaded and played properly ?" TC4
 fi
 }

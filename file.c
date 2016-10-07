@@ -77,6 +77,16 @@ void print_fs_info(const char *s)
   IDEB printf("file system: total:%d, used:%d\n",total,used);
 }
 
+bool is_eof(int f) {
+  return (SPIFFS_eof(&fs, f)?true:false);
+}
+
+void rename_file(const char* old, const char* new) {
+  SPIFFS_rename(&fs, old, new);
+  SPIFFS_unmount(&fs);
+  esp_spiffs_mount();
+}
+
 //request to download file
 //
 bool request_download(char* filename) {
@@ -185,13 +195,12 @@ int get_file_and_write(int s, char* file) {
         uint8_t wav_header_found=0;
         int i,r,w=0,rr=0;
 
-        recv_buf = IZI_MALLOC(SOCKET_RECV_BUF_SIZE+1);
+        recv_buf = IZI_MALLOC(SOCKET_RECV_BUF_SIZE);
 //sdk_system_overclock();
         do {
             r = lwip_read(s, recv_buf, SOCKET_RECV_BUF_SIZE);
             rr+=r;
             if(r > 0) {
-                IDEB2 {recv_buf[r]=0; printf("%s", recv_buf);}
                 IDEB2 printf("...... received %d\n",r);
 
                 i=0;
@@ -298,13 +307,15 @@ void init_download() {
 #ifdef DEBUG_FILE_SYSTEM_SLOW
     xTaskCreate(&tskdownload, (signed char *)"tskdownload", 560, NULL, PRIO_DOWNLOAD, NULL);
 #else
-    xTaskCreate(&tskdownload, (signed char *)"tskdownload", 300, NULL, PRIO_DOWNLOAD, NULL);
+    xTaskCreate(&tskdownload, (signed char *)"tskdownload", STACK_DOWNLOAD, NULL, PRIO_DOWNLOAD, NULL);
 #endif
 }
 void init_filesystem() {
     esp_spiffs_init();
     if (esp_spiffs_mount() != SPIFFS_OK) {
-        printf("Error mount SPIFFS\n");
+        IERR printf("Error mount SPIFFS\n");
     }
-    print_fs_info(__func__);
+    IDEB print_fs_info(__func__);
+    IDEB printf("SPIFFS_LOG_PAGE_SIZE=%d,SPIFFS_LOG_BLOCK_SIZE=%d\n",
+                SPIFFS_LOG_PAGE_SIZE,SPIFFS_LOG_BLOCK_SIZE);
 }

@@ -13,6 +13,8 @@ FLASH_SIZE = 32
 # spiffs configuration
 SPIFFS_BASE_ADDR = 0x100000
 SPIFFS_SIZE = 0x100000
+#SPIFFS_LOG_PAGE_SIZE
+SPIFFS_LOG_BLOCK_SIZE = 4096
 
 include ../esp-open-rtos/common.mk
  

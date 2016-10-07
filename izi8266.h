@@ -51,6 +51,21 @@
 #define PRIO_TEST  6
 #define PRIO_LAUNCHER 6
 
+// stack sizes
+// min seen...
+//   audio : 80
+//   tsklauncher : 68
+//   download : 40
+//   loop : 96
+//   waldo : 52
+//   ws2812 : 36
+#define STACK_AUDIO    220
+#define STACK_LAUNCHER 206
+#define STACK_DOWNLOAD 250
+#define STACK_MQTTLOOP 290
+#define STACK_WALDO    175
+#define STACK_WS2812   144
+
 // program const
 #define WEB_PORT "80"
 #define HOST_ADDRESS "ec2-52-90-85-171.compute-1.amazonaws.com"

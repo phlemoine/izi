@@ -208,17 +208,21 @@ int playback_wav(char *filename) {
 
     if (wav_header.bits_per_sample != 16) {
         IERR printf("Only 16 bit per sample is supported\n");
+        close(fdr);
         return -1;
     }
 
     if  ( (wav_header.num_channels != 1) && (wav_header.num_channels != 2) )  {
         IERR printf("Only 1 and 2 channels are supported\n");
+        close(fdr);
         return -2;
     }
 
     // done with init and finding atual data. start playback
-    if (!init_hardware(IZI_AUDIO))
+    if (!init_hardware(IZI_AUDIO)) {
+        close(fdr);
         return -9999;
+    }
 
     if (!init_descriptors_list() ) { 
         IERR printf("%s: error init_descriptors\n",__func__);
@@ -299,5 +303,5 @@ delete_file(filename);
 }
 void init_audio() {
     playback_queue = xQueueCreate(AUDIO_PLAYBACK_QUEUE_SIZE, FILE_NAME_SIZE);
-    xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", 250, NULL, PRIO_PLAYER, NULL);
+    xTaskCreate(&tskplaywav, (signed char *)"tskplaywav", STACK_AUDIO, NULL, PRIO_PLAYER, NULL);
 }

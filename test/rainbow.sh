@@ -2,7 +2,7 @@ if [ $# -lt 2 ]; then
   echo "usage thing_id cnt"
 fi
 
-cnt=$1
+cnt=$2
 
 for (( i=0 ; i<$cnt ; i++ ))
 do

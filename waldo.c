@@ -234,5 +234,5 @@ void init_waldo()
     gpio_enable(GPIO_WALDO_TO_MAIN_RTS_MAIN_SIDE, GPIO_INPUT);
     gpio_set_interrupt(GPIO_WALDO_TO_MAIN_RTS_MAIN_SIDE, GPIO_INTTYPE_EDGE_NEG);
 
-    xTaskCreate(&tskwaldo, (signed char *)"tskwaldo", 200, NULL, PRIO_WALDO, NULL);
+    xTaskCreate(&tskwaldo, (signed char *)"tskwaldo", STACK_WALDO, NULL, PRIO_WALDO, NULL);
 }

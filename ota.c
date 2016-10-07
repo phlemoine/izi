@@ -75,6 +75,7 @@ int copy_firmware(char* filename, size_t base_addr) {
             break; }
         sdk_spi_flash_write(base_addr+offset, data, read_bytes);
         offset+=read_bytes;
+        if (is_eof(fdr)) break;
         taskYIELD();
     }
 

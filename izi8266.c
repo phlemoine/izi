@@ -37,6 +37,7 @@
 
 // program const
 #define TADA_FILE_NAME "hllo.wav"
+#define NO_TADA_FILE_NAME "xxxx.wav"
 
 
 
@@ -82,6 +83,15 @@ void hello() {
 
     snprintf(msg, sizeof(msg), "bTime:%s %s",__DATE__,__TIME__);
     postfor_publish(msg);
+}
+
+static void play_tada() {
+    // if NO_TADA file exists, then this means we are silent rebooting
+    // rename file for next reboot
+    if (file_exists(NO_TADA_FILE_NAME))
+        rename_file(NO_TADA_FILE_NAME,TADA_FILE_NAME);
+    else
+        request_playback(TADA_FILE_NAME);
 }
 
 void topic_received(MessageData *md) {
@@ -184,7 +194,7 @@ void tsklauncher(void *pvParameters) {
     IDEB print_mem_status("");
 
 // launch audio and wait for completion
-    request_playback(TADA_FILE_NAME);
+    play_tada();
 
 // init wifi
     init_wifi();
@@ -198,7 +208,7 @@ void tsklauncher(void *pvParameters) {
     vTaskDelay(13000 / portTICK_RATE_MS);
     if (!mqtt_connected) { IERR printf("MQTT didnt connect in 13secs"); izi_system_restart(ERROR_DIDNT_CONNECT); }
 
-    if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop",400/* 300*/, NULL, PRIO_MQTT, NULL)
+    if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop", STACK_MQTTLOOP, NULL, PRIO_MQTT, NULL)
        !=pdPASS) { IERR printf("Error in creating loop task\n"); izi_system_restart(ERROR_TSK_CREATE); }
 #endif
 
@@ -268,9 +278,9 @@ void tsklauncher(void *pvParameters) {
 
 void user_init(void) {
     uart_set_baud(0, 115200);
-    IDEB print_rboot_conf();
     IDEB printf("SDK version: %s\n", sdk_system_get_sdk_version() );
     IDEB print_mem_status(__func__);
+    IDEB print_rboot_conf();
 
 // data init
     init_hardware(IZI_STARTUP);
@@ -283,11 +293,24 @@ void user_init(void) {
     IDEB print_mem_status(__func__);
 
 // init tasks
-    xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", 210, NULL, PRIO_LAUNCHER, NULL);
+    xTaskCreate(&tsklauncher, (signed char *)"tsklauncher", STACK_LAUNCHER, NULL, PRIO_LAUNCHER, NULL);
 }
 
 void izi_system_restart(RESTART_REASON_t code){
-  sdk_system_restart();
+    switch (code)
+    {
+    // case where playing TADA is ok
+    case ERROR_TEST_RESTART:
+    case RESTART_WIFI_CONFIG:
+    break;
+    // cases where TADA is not welcome (silent reboot)
+    default:
+      //rename file so it is not seen at startup
+      rename_file(TADA_FILE_NAME,NO_TADA_FILE_NAME);
+      vTaskDelay(1000 / portTICK_RATE_MS);
+    break;
+    }
+    sdk_system_restart();
 }
 /*
 void sdk_user_rf_pre_init(void)
