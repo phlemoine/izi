@@ -16,11 +16,10 @@ annoying bugs
   if server sends \n\n we're screwed
 
 to be tested
+  set waldo's reporting interval configurable
 
 critical features
   OTA for waldo
-  set waldo's reporting interval configurable
-  handle certificate provisioning
   AP configuration
     update phone app with new protocol (sftp->socket)
 
@@ -28,7 +27,6 @@ critical bugs
   bug 1: writing to file system takes too long after 700k
   waldo may reboot on its own and lose config... maybe he is the one that should send a hello
     design?? review msg queue on waldo. may need more than just a char array <---------------
-  bug 4 : conn issues
 
 
 new Tests to be added/bug fixed:
@@ -85,6 +83,8 @@ new Tests to be added/bug fixed:
   mac adr to match the 6 nibbls
   bug 3: audio quality is real crap
   file download to report data size only, not header+data
+  handle certificate provisioning
+  bug 4 : conn issues
 
 memory optimization
   MQTT:
