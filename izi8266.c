@@ -44,6 +44,7 @@
 
 extern uint8_t ssl_reset;
 extern uint8_t mqtt_connected;
+extern uint8_t use2channels;
 
 void  test_file_task(void* pvParameters)
 {
@@ -177,6 +178,8 @@ void topic_received(MessageData *md) {
         fota_all_in_one(FOTA_FILE, message->payload+9);
     } else if (!strncmp(message->payload, "test:slot", 9)) {
         fota_all_in_one(FOTA_SWAP, NULL);
+    } else if (!strncmp(message->payload, "test:2chn", 9)) {
+        use2channels=1;
     }
 
 // huh, what?

@@ -42,6 +42,7 @@ volatile uint32_t underrun_counter = 0;
 #if !REUSE_DMA_BUF
 uint8_t file_buf[DMA_BUFFER_SIZE/2];
 #endif
+volatile uint8_t use2channels=0;
 
 //audio wav player
 /**
@@ -159,12 +160,14 @@ static bool play_data(int fd, int chan)
         for (int i=DMA_BUFFER_SIZE/2-2; i>=0; i-=2) {
           curr_dma_buf[i*2]  =curr_dma_buf[i];
           curr_dma_buf[i*2+1]=curr_dma_buf[i+1];
-
+          if (use2channels) {
 // enabling this code makes sound cracking
-//        curr_dma_buf[i*2+2]=curr_dma_buf[i];
-//        curr_dma_buf[i*2+3]=curr_dma_buf[i+1];
-          curr_dma_buf[i*2+2]=0;
-          curr_dma_buf[i*2+3]=0;
+            curr_dma_buf[i*2+2]=curr_dma_buf[i];
+            curr_dma_buf[i*2+3]=curr_dma_buf[i+1];
+          } else {
+            curr_dma_buf[i*2+2]=0;
+            curr_dma_buf[i*2+3]=0;
+          }
         }
 #else
         int read_bytes = read(fd, file_buf, DMA_BUFFER_SIZE/2);

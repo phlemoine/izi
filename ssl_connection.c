@@ -8,6 +8,8 @@
 // this must be ahead of any mbedtls header files so the local mbedtls/config.h can be properly referenced
 #include "ssl_connection.h"
 
+#include "izi8266.h"
+
 #define SSL_READ_TIMEOUT_MS           2000
 
 const char *pers = "esp-tls";
@@ -18,9 +20,10 @@ static int handle_error(int err) {
     char error_buf[100];
 
     mbedtls_strerror(err, error_buf, 100);
-    printf("%s\n", error_buf);
+    IERR printf("%s: Error: %d: %s\n", __func__,err,error_buf);
+#else
+    IERR printf("%s: Error: %d\n", __func__,err);
 #endif
-    printf("Error: %d\n", err);
     return err;
 }
 

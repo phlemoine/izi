@@ -53,15 +53,15 @@
 
 // stack sizes
 // min seen...
-//   audio : 80
-//   tsklauncher : 68
-//   download : 40
-//   loop : 96
-//   waldo : 52
-//   ws2812 : 36
+//   audio : 32
+//   tsklauncher : 56
+//   download : 128 (add an overflow during OTA with XX)
+//   loop : 56
+//   waldo : 44
+//   ws2812 : 28
 #define STACK_AUDIO    220
 #define STACK_LAUNCHER 206
-#define STACK_DOWNLOAD 250
+#define STACK_DOWNLOAD 320
 #define STACK_MQTTLOOP 290
 #define STACK_WALDO    175
 #define STACK_WS2812   144
