@@ -1,5 +1,5 @@
 #!/bin/bash
-NUM_TC=20
+NUM_TC=21
 thing_id=`cat test/thing_id`
 test_log=/dev/null
 test_report=test/test_report.txt
@@ -178,6 +178,14 @@ echo "set interval to 1 min"
 if [ $# -eq 0 ]; then
 ../../aws/w2.py $thing_id/control test:callinterval01Z
 testcase "check the logs from IZI" TC20
+fi
+}
+TC21(){
+echo "delete file hllo.wav"
+if [ $# -eq 0 ]; then
+../../aws/w2.py $thing_id/control test:delfhllo.wav
+../../aws/w2.py $thing_id/control test:rept
+testcase "check the logs from IZI" TC21
 fi
 }
 

@@ -16,9 +16,11 @@ annoying bugs
   if server sends \n\n we're screwed
 
 to be tested
-  set waldo's reporting interval configurable
+  temp code / OTB experience
 
 critical features
+  Waldo to report RSSI lvl, so server can decide ..
+    useful to know the user is home but not close, or close enough to talk to
   OTA for waldo
   AP configuration
     update phone app with new protocol (sftp->socket)
@@ -85,6 +87,7 @@ new Tests to be added/bug fixed:
   file download to report data size only, not header+data
   handle certificate provisioning
   bug 4 : conn issues
+  set waldo's reporting interval configurable: TC20
 
 memory optimization
   MQTT:

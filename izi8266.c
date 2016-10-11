@@ -128,6 +128,9 @@ void topic_received(MessageData *md) {
     } else if (!strncmp(message->payload, "test:dwlf", 9)) {
         *((char*)message->payload+message->payloadlen)=0;
         request_download(message->payload+9);
+    } else if (!strncmp(message->payload, "test:delf", 9)) {
+        *((char*)message->payload+message->payloadlen)=0;
+        delete_file(message->payload+9);
     } else if (!strncmp(message->payload, "test:rgb", 8)) {
         ws2812_control_rgb(message->payload+8);
     } else if (!strncmp(message->payload, "test:col", 8)) {
