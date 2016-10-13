@@ -4855,3 +4855,45 @@ TC1 PASSED
 Thu Oct 13 16:12:05 UTC 2016
 commit 23a8ddf01cb14e4a6fa246ce2269fad7a074c06c
 TC18 PASSED
+
+Thu Oct 13 16:30:13 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+
+Thu Oct 13 16:30:52 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+
+Thu Oct 13 16:33:02 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+
+Thu Oct 13 16:33:34 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+
+Thu Oct 13 16:34:13 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+
+Thu Oct 13 16:36:21 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+TC1 FAILED test case bug ??
+
+Thu Oct 13 16:37:15 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+TC1 FAILED test case bug, no thing id
+
+Thu Oct 13 16:38:21 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+TC1 PASSED
+
+Thu Oct 13 16:38:47 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+
+Thu Oct 13 16:45:29 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+TC2 PASSED
+
+Thu Oct 13 16:45:42 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+TC12 PASSED
+
+Thu Oct 13 16:46:09 UTC 2016
+commit edffbaf1f618f71ae007f5ea8acdb7cf4f99a6b7
+TC14 PASSED
