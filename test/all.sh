@@ -122,9 +122,9 @@ fi
 TC14(){
 echo "led color should not randomly change after audio playback"
 if [ $# -eq 0 ]; then
-echo "carefully watch the led blink g/r and ensure it does not lit any other color while audio plays"
+echo "carefully watch the led blink p/y and ensure it does not lit any other color while audio plays"
 ./test/led+voice.sh $thing_id 5 >>$test_log
-testcase "confirm the led only lit green/red (y)" TC14
+testcase "confirm the led only lit purple/yellow (y)" TC14
 fi
 }
 TC15(){

@@ -60,18 +60,11 @@ bool init_hardware(izi_hw_mode_t mode)
         // dma and i2s init taken care in audio.c
         // i2s pins are configured init_dma (see i2s_dma.c)
         // audio amp is set right after 1st buffer is ready, and shut off right after playback ends
-        PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_I2SO_DATA);
-        PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_I2SO_WS);
-        PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTDO_U,  FUNC_I2SO_BCK);
     break;
     case IZI_LED:
-        // gpio_enable(3, GPIO_OUTPUT);
-        // gpio_enable(2, GPIO_OUTPUT);
-        // gpio_enable(15, GPIO_OUTPUT);
-        PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_I2SO_DATA);
-        PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO2_U, FUNC_I2SO_WS);
-        PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTDO_U,  FUNC_I2SO_BCK);
-        hardware_led_ctrl_on();
+        // hardware control on is taken care in ws2812.c due to that problem with i2s
+        // which solution is to send the update color command twice
+        //hardware_led_ctrl_on();
     break;
     case IZI_UART:
         uart_set_baud(0, 115200);
@@ -120,6 +113,8 @@ bool hardware_release()
 {
     hardware_audio_amp_off();
     hardware_led_ctrl_off();
+    led_blue_off();
+    led_red_off();
     return (xSemaphoreGive(xSemaphore_i2s_pins) == pdTRUE);
 }
 
