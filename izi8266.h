@@ -18,7 +18,7 @@
 #define debugE(fmt, ...) printf("%s" fmt "\n", __func__, ## __VA_ARGS__);
 
 // status colors
-#define COLOR_LOST_CONFIG     "d"
+#define COLOR_LOST_CONFIG     "o"
 #define COLOR_INVALID_CONFIG  "b"
 #define COLOR_CONNECTING_ON   "y"
 #define COLOR_CONNECTING_OFF  "Y"

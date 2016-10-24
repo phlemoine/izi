@@ -24,7 +24,7 @@
 
 // program const
 #define AP_SSID "IZI-3615"
-#define AP_PSK "espopenrtos"
+#define AP_PSK "awesomeizi"
 #define TELNET_PORT 23
 
 volatile uint8_t wifi_alive = 0;
@@ -86,7 +86,7 @@ int wait_wifi_connection() {
 void goto_ap_mode() {
     sdk_wifi_set_opmode(SOFTAP_MODE);
     struct ip_info ap_ip;
-    IP4_ADDR(&ap_ip.ip, 172, 16, 0, 1);
+    IP4_ADDR(&ap_ip.ip, 192, 168, 17, 1);
     IP4_ADDR(&ap_ip.gw, 0, 0, 0, 0);
     IP4_ADDR(&ap_ip.netmask, 255, 255, 0, 0);
     sdk_wifi_set_ip_info(1, &ap_ip);
@@ -98,13 +98,13 @@ void goto_ap_mode() {
         .ssid_len = strlen(AP_SSID),
         .authmode = AUTH_WPA_WPA2_PSK,
         .password = AP_PSK,
-        .max_connection = 3,
+        .max_connection = 1,
         .beacon_interval = 100,
     };
     sdk_wifi_softap_set_config(&ap_config);
 
     ip_addr_t first_client_ip;
-    IP4_ADDR(&first_client_ip, 172, 16, 0, 2);
+    IP4_ADDR(&first_client_ip, 192, 168, 17, 2);
     dhcpserver_start(&first_client_ip, 4);
 }
 
@@ -161,7 +161,7 @@ void receive_config() {
             // obtain a pointer to the data in the fragment
             netbuf_data(nbuf, (void**)&data, &len);
 
-if (len==24) continue;
+if (len==24) continue;//TODO : might be a telnet header, not required for real usage
             // move data to where it belongs
             for (int i=0;i<len;i++) {
                 if (data[i]=='\n') { dest++; d=0; continue;}
@@ -222,7 +222,7 @@ void init_wifi() {
         getconfig_ap_mode();
     } else {
         if (!wait_wifi_connection()) {
-            ws2812_control_color(COLOR_LOST_CONFIG); // we had a config, its lost
+            ws2812_control_color(COLOR_LOST_CONFIG); // we had a config, it's lost
             getconfig_ap_mode();
         }
     }
