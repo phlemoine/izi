@@ -41,7 +41,7 @@ void tskws2812 (void *pvParameters)
             ws2812_i2s_init(LED_NUMBER);
             hardware_led_ctrl_on();
             ws2812_i2s_update(&colour);
-            vTaskDelay(100 / portTICK_RATE_MS); // looks like we should not shut the led off too rapidly
+            vTaskDelay(200 / portTICK_RATE_MS); // looks like we should not shut the led off too rapidly
             hardware_release();
         }
 

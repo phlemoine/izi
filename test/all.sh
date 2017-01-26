@@ -17,7 +17,7 @@ testcase() {
       [wW]) res="waiting results";;
     esac 
   done
-  echo $2 $res $why >>$test_report
+  echo $2 $res $thing_id $why >>$test_report
 }
 
 ###############################
@@ -213,7 +213,7 @@ if [ $# -eq 0 ]; then
   echo "command: oldest"
   echo "    show the 3 oldest test results"
   echo "command: thing <thing_id>"
-  echo "    change thing_id"
+  echo "    change thing_id (current: $thing_id)"
   echo
 else
   case "$1" in
@@ -226,7 +226,7 @@ else
   ;;
   [1-9]*)
     timestamp
-    echo "Run TC$1"
+    echo "Run TC$1 on $thing_id"
     if [ "$2" == "" ]; then
         iter=3
     else

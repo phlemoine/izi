@@ -124,7 +124,7 @@ void receive_config() {
     if ( err != ERR_OK ) {
       if(client)
 	netconn_delete(client);
-        IERR printf("%s: Failed to accepti socket\n",__func__);
+        IERR printf("%s: Failed to accept socket\n",__func__);
         return;
     }
 
@@ -152,6 +152,7 @@ void receive_config() {
     memset(&c,0,sizeof(struct sdk_station_config));
     memset(buf,0,sizeof(buf)); // reuse buf for temp code
 
+    IDEB printf("%s: Waiting for AP info\n",__func__);
     // receive data until we are happy
     while((netconn_recv(client, &nbuf)) == ERR_OK) {
         do {
@@ -161,9 +162,11 @@ void receive_config() {
             // obtain a pointer to the data in the fragment
             netbuf_data(nbuf, (void**)&data, &len);
 
+IDEB printf("%s: data received: len %d\n",__func__,len);
 if (len==24) continue;//TODO : might be a telnet header, not required for real usage
             // move data to where it belongs
             for (int i=0;i<len;i++) {
+IDEB printf("%s: data received: %c\n",__func__,data[i]);
                 if (data[i]=='\n') { dest++; d=0; continue;}
                 else if (data[i]<32)  continue;
                 else if (data[i]>127) continue;
@@ -179,6 +182,7 @@ if (len==24) continue;//TODO : might be a telnet header, not required for real u
         if (dest==3) break;
     }
 
+    IDEB printf("%s: AP info received: %s, %s\n",__func__,c.ssid,c.password);
 
     //netconn_close(conn);
     netconn_delete(client);

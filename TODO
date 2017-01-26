@@ -14,6 +14,7 @@ annoying bugs
   reduce 15s timeout when receiving from waldo
   if err 404... a file is still created
   if server sends \n\n we're screwed
+  requested color assignment may be interrupted, resulting in wrong color code being sent
 
 to be tested
   temp code / OTB experience
