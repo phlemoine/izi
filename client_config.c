@@ -6,6 +6,7 @@ typedef struct {
     char server_path[21];    // thing_id + x/.../x/x/x/             5+7*2   = 19
     char client_cert[1300];
     char client_key [1800];
+    char host_addr[50];
     char padding[2];
 } mqtt_conf_t;
 
@@ -19,5 +20,6 @@ static mqtt_conf_t* get_conf() {
 char* get_sub_topic()   {return get_conf()->MQTT_SUB_TOPIC;}
 char* get_pub_topic()   {return get_conf()->MQTT_PUB_TOPIC;}
 char* get_path_name()   {return get_conf()->server_path;}
+char* get_host_addr()   {return get_conf()->host_addr;}
 char* get_client_cert() {return get_conf()->client_cert;}
 char* get_client_key()  {return get_conf()->client_key;}
