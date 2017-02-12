@@ -3,11 +3,11 @@
 typedef struct {
     char MQTT_SUB_TOPIC[21]; // thing_id + /control, id is 7digits, 5+7+1+7 = 20
     char MQTT_PUB_TOPIC[20]; // thing_id + /status,                 5+7+1+6 = 19
-    char server_path[21];    // thing_id + x/.../x/x/x/             5+7*2   = 19
+    char server_path[21];    // / + things + / + thing_id = 1+6+1+5+7
     char client_cert[1300];
     char client_key [1800];
     char host_addr[50];
-    char padding[2];
+//    char padding[2];
 } mqtt_conf_t;
 
 _Static_assert(sizeof(mqtt_conf_t)%4 == 0,"mqtt_conf_t must be aligned to 4 bytes");

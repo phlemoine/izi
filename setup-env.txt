@@ -1,0 +1,40 @@
+setup new machine for izi developement
+
+NOT PROOFED READ/CROSS CHECKED
+
+
+install tools for building SDK / toolchain
+  sudo yum install git make 
+  sudo yum install unrar-free autoconf automake libtool gcc-g++ gperf flex bison texinfo gawk ncurses-devel libexpat-dev python-dev python python-serial sed git unzip bash help2man wget bzip2
+  sudo yum install gpatch patch
+
+install SDK / toolchain
+  git clone https://github.com/pfalcon/esp-open-sdk.git
+  cd esp-open-sdk
+  make
+  export PATH=$PATH:/home/ec2-user/dev/esp-open-sdk/xtensa-lx106-elf/bin
+
+setup keys
+  ssh-keygen
+  vi ~/.ssh/config
+  chmod 600 ~/.ssh/config 
+  check with
+    ssh git-codecommit.us-east-2.amazonaws.com
+
+build waldo
+  cd esp-open-sdk
+  mkdir apps
+  cd apps
+  git clone ssh://git-codecommit.us-east-1.amazonaws.com/v1/repos/waldo
+  cd waldo
+  make
+
+build izi
+  ??  /usr/local/bin/pip install pyserial
+  git clone --recursive ssh://git-codecommit.us-east-1.amazonaws.com/v1/repos/esp-open-rtos
+  git clone ssh://git-codecommit.us-east-1.amazonaws.com/v1/repos/izi8266
+  cd esp-open-rtos
+  git checkout izi8266
+  cd ../izi8266/
+  git checkout master
+  make

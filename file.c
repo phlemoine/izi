@@ -271,6 +271,7 @@ int download_file( char* host, char* path, char* file) {
 }
 
 extern char *get_path_name();
+extern char *get_host_addr();
 
 void tskdownload(void* pvParameters) {
   IDEB printf("%s: started -",__func__);
