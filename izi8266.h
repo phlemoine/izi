@@ -5,7 +5,7 @@
 
 #define IZI_VERSION "1.0"
 
-#define IDEB 
+#define IDEB
 #define IDEB2 if(0)
 #define IERR
 //debug stuff
@@ -71,11 +71,13 @@
 #define TEST_FILE_NAME    "test.txt" // <-- update next line too
 #define TEST_FILE_NAME_LEN 8 //  <-- update me if you update above
 #define TEMP_CODE_FILENAME "tmpcode.txt"
+#define REBOOT_CODE_FILENAME "rstrtrsn.txt"
 
 //helpers
 void print_mem_status(const char* s);
 
 typedef enum RESTART_REASON {
+    ERROR_UNUSED=0,
     ERROR_TEST_RESTART,
     ERROR_TSK_CREATE,
     ERROR_DIDNT_CONNECT,
@@ -97,4 +99,24 @@ void izi_system_restart(RESTART_REASON_t);
 #include <malloc.h>
 #endif
 
+// messages
+// 123456789012345678901234567890|1
+// {"hello","123456"}            | <-- code can be empty
+// {"playback":"ok"}             |
+// {"playback":"error"}          |
+// {"fs":"99","t":"12345678"}    |
+// {"h":"12345","t":"12345678"}  |
+// {"ver":"1.0 20170223 0705"}   | <-- strip seconds out and reformat date
+// {"found_waldo":"X"}           |
+// {"reboot":0}                  |
+//
+#define MSG_HELLO          "{\"hello\":\"xxxxxx\"}"              // 6 digits code can be empty
+#define MSG_PLAYBACK_OK    "{\"playback\":\"ok\"}"
+#define MSG_PLAYBACK_ERROR "{\"playback\":\"error\"}"
+#define MSG_STATUS_VERSION "{\"ver\":\"1.0 20170223 0705\"}"     // strip seconds out and reformat date
+#define MSG_STATUS_FS      "{\"fs\":\"%02u\",\"t\":\"%u\"}"
+#define MSG_STATUS_MEM     "{\"h\":\"%u\",\"t\":\"%u\"}"
+#define MSG_STATUS_WALDO   "{\"found_waldo\":\"X\"}"
+#define MSG_RESTART_REASON "{\"reboot\":0}"
+;
 #endif

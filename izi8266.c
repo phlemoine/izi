@@ -33,11 +33,13 @@
 #include "mqtt_izi.h"
 #include "wifi.h"
 #include "ota.h"
+#include "build_defs.h"
 
 
 // program const
 #define TADA_FILE_NAME "hllo.wav"
 #define NO_TADA_FILE_NAME "xxxx.wav"
+
 
 
 
@@ -60,29 +62,69 @@ void print_mem_status(const char* s){
            xPortGetFreeHeapSize(), 4*uxTaskGetStackHighWaterMark(NULL));
 }
 
-void report() {
+void report_fs() {
     char msg[PUB_MSG_MAX_SIZE];
-    snprintf(msg, sizeof(msg), "V%sT%u:H%u:FS%02u",
+/*  snprintf(msg, sizeof(msg), "V%sT%u:H%u:FS%02u",
         IZI_VERSION,
         xTaskGetTickCount(), xPortGetFreeHeapSize(),
         get_fs_usage());
+*/
+    snprintf(msg, sizeof(msg), MSG_STATUS_FS, // "{"fs":"%02u","t":"%u"}"
+        get_fs_usage(), xTaskGetTickCount() );
+    postfor_publish(msg);
+}
+
+void report_mem() {
+    char msg[PUB_MSG_MAX_SIZE];
+
+    snprintf(msg, sizeof(msg), MSG_STATUS_MEM, // "{"h":"%u","t":"%u"}"
+        xPortGetFreeHeapSize(), xTaskGetTickCount() );
     postfor_publish(msg);
 }
 
 void hello() {
-    char msg[PUB_MSG_MAX_SIZE]="hello";
-
+    char msg[PUB_MSG_MAX_SIZE]=MSG_HELLO; //"{\"hello\":\"xxxxxx\"}"              // 6 digits code can be empty
     int fdr;
+    char *c;
+
+    // say hello. add code if present
     if (file_exists(TEMP_CODE_FILENAME)) {
-        strcat(msg," xxxxxx"); //ensure 0 terminated string
         fdr=open(TEMP_CODE_FILENAME,O_RDONLY);
-        read (fdr, msg+6,6);
+        c = strchr(msg, ':');
+        read (fdr, c+2, 6);
         close(fdr);
     }
-
     postfor_publish(msg);
 
-    snprintf(msg, sizeof(msg), "bTime:%s %s",__DATE__,__TIME__);
+    // did we restart? send code
+    if (file_exists(REBOOT_CODE_FILENAME)) {
+        memset(msg,0,sizeof(msg));
+        fdr=open(REBOOT_CODE_FILENAME,O_RDONLY);
+        read (fdr, msg, PUB_MSG_MAX_SIZE);
+        close(fdr);
+        postfor_publish(msg);
+        rename_file(REBOOT_CODE_FILENAME,"x");
+    }
+
+    // send build version
+//    snprintf(msg, sizeof(msg), "bTime:%s %s",__DATE__,__TIME__);
+    strncpy(msg, MSG_STATUS_VERSION, sizeof(msg) ); // "{"ver":"1.0 20170223 0705"}"
+    c = strchr(msg,':')+2;
+    strcpy(c+=4, IZI_VERSION);
+    *c++ = BUILD_YEAR_CH0;
+    *c++ = BUILD_YEAR_CH1;
+    *c++ = BUILD_YEAR_CH2;
+    *c++ = BUILD_YEAR_CH3;
+    *c++ = BUILD_MONTH_CH0;
+    *c++ = BUILD_MONTH_CH1;
+    *c++ = BUILD_DAY_CH0;
+    *c++ = BUILD_DAY_CH1;
+     c++;
+    *c++ = BUILD_HOUR_CH0;
+    *c++ = BUILD_HOUR_CH1;
+    *c++ = BUILD_MIN_CH0;
+    *c++ = BUILD_MIN_CH1;
+
     postfor_publish(msg);
 }
 
@@ -138,10 +180,12 @@ void topic_received(MessageData *md) {
     } else if (!strncmp(message->payload, "test:call", 9)) {
         *((char*)message->payload+message->payloadlen)=0;
         call_waldo(message->payload+9);
-    } else if (!strncmp(message->payload, "test:form", 9)) {
+    } else if (!strncmp(message->payload, "form_fs",  7)) {
         format_fs();
-    } else if (!strncmp(message->payload, "test:rept", 9)) {
-        report();
+    } else if (!strncmp(message->payload, "rept_fs",  7)) {
+        report_fs();
+    } else if (!strncmp(message->payload, "rept_mem", 8)) {
+        report_mem();
 
 //test and maintenance commands
     } else if (!strncmp(message->payload, "test:file", 9)) {
@@ -170,15 +214,15 @@ void topic_received(MessageData *md) {
           else       { printf("ok at %x\n",(int)p[j]); j++;  }
         }
         for (i=0;i<j;i++) vPortFree(p[i]);
-    } else if (!strncmp(message->payload, "test:clrw", 9)) {
+    } else if (!strncmp(message->payload, "clrw", 4)) {
         struct sdk_station_config* c;
         c=IZI_MALLOC(sizeof(struct sdk_station_config));
         memset(c,0,sizeof(struct sdk_station_config));
         sdk_wifi_station_set_config(c);
         IZI_FREE(c);
-    } else if (!strncmp(message->payload, "test:fota", 9)) {
+    } else if (!strncmp(message->payload, "fota:", 5)) {
         *((char*)message->payload+message->payloadlen)=0;
-        fota_all_in_one(FOTA_FILE, message->payload+9);
+        fota_all_in_one(FOTA_FILE, message->payload+5);
     } else if (!strncmp(message->payload, "test:slot", 9)) {
         fota_all_in_one(FOTA_SWAP, NULL);
     } else if (!strncmp(message->payload, "test:2chn", 9)) {
@@ -226,6 +270,7 @@ void tsklauncher(void *pvParameters) {
 #define TICK_5_SECONDS  (    5/TICK_RATE_SECOND)
 #define TICK_1_MINUTE   ( 1*60/TICK_RATE_SECOND)
 #define TICK_10_MINUTES (10*60/TICK_RATE_SECOND)
+#define TICK_60_MINUTES (60*60/TICK_RATE_SECOND)
 
     IDEB printf("%s: starting monitoring -", __func__);
     IDEB print_mem_status("");
@@ -239,7 +284,8 @@ void tsklauncher(void *pvParameters) {
         if (tick == 1) {
             // "register" to the system
             hello();
-            report();
+            report_fs();
+            report_mem();
         }
 
         if (!(tick%TICK_5_SECONDS)) {
@@ -270,7 +316,13 @@ void tsklauncher(void *pvParameters) {
             IDEB print_fs_info(__func__);
             IDEB printf("%s: Schedule to publish\n",__func__);
 
-            report();
+            report_fs();
+        }
+
+        if (!(tick%TICK_60_MINUTES)) {
+            IDEB printf("%s: Schedule to publish\n",__func__);
+
+            report_mem();
         }
 
         vTaskDelay(TICK_RATE_SECOND*1000 / portTICK_RATE_MS);
@@ -303,6 +355,16 @@ void user_init(void) {
 }
 
 void izi_system_restart(RESTART_REASON_t code){
+    char msg[PUB_MSG_MAX_SIZE]=MSG_RESTART_REASON;
+
+    // store restart code in file
+    char *c=strchr(msg,':')+1;
+    *c=code+0x30;
+    int fdw = open(REBOOT_CODE_FILENAME, O_WRONLY|O_CREAT, 0);
+    write(fdw, msg, strlen(msg));
+    close(fdw);
+
+    // manage TADA for reboot
     switch (code)
     {
     // case where playing TADA is ok
@@ -313,9 +375,9 @@ void izi_system_restart(RESTART_REASON_t code){
     default:
       //rename file so it is not seen at startup
       rename_file(TADA_FILE_NAME,NO_TADA_FILE_NAME);
-      vTaskDelay(1000 / portTICK_RATE_MS);
     break;
     }
+    vTaskDelay(1000 / portTICK_RATE_MS);
     sdk_system_restart();
 }
 /*

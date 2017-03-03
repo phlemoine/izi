@@ -84,8 +84,14 @@ int get_char_from_waldo()
 }
 
 bool process_message(char* buf) {
+    char *x;
+
     if (!strncmp(buf,"found waldo:",12)) {
-        if (!postfor_publish(buf) ) {
+        char msg[PUB_MSG_MAX_SIZE];
+        strcpy(msg,MSG_STATUS_WALDO); // "{"found_waldo":"X"}"
+        x = strchr(msg,'X');          // find X
+        *x=buf[12];                   // replace X by nickname_1
+        if (!postfor_publish(msg) ) {
             return false;
         }
     } else if (!strncmp(buf,"ack",3)) {

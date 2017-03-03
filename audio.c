@@ -23,6 +23,7 @@
 #include "izi8266.h"
 #include "file.h"
 #include "hardware.h"
+#include "mqtt_izi.c"
 
 #define DMA_BUFFER_SIZE        1024// 2048
 #define MAX_DMA_QUEUE_SIZE          16//8
@@ -293,7 +294,11 @@ void tskplaywav(void *pvParameters) {
     else
     {
         IDEB2 printf("%s: play %s\n",__func__,filename);
-        playback_wav(filename);
+        if ( playback_wav(filename) < 0)
+            postfor_publish(MSG_PLAYBACK_ERROR);
+        else
+            postfor_publish(MSG_PLAYBACK_OK);
+
 #ifdef DEBUG_FILE_SYSTEM_SLOW
 delete_file(filename);
 #endif
