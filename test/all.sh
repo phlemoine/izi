@@ -60,15 +60,15 @@ fi
 TC6(){
 echo "Adding a friend: DELL tablet. No impact on DB"
 if [ $1 == "run" ]; then
-python ../../aws/w2.py $thing_id/control test:calladdfriend989096fd4ed6K99Z >>$test_log
+python ../../aws/w2.py $thing_id/control waldo:addfriend989096fd4ed6K99Z >>$test_log
 testcase "check the logs from the server: should show a 'found K'" TC6
 fi
 }
 TC7(){
 echo "Changing friend's rssi level so I and r ping pong. No impact on DB"
 if [ $1 == "run" ]; then
-python ../../aws/w2.py $thing_id/control test:callsetrssir99Z >>$test_log
-python ../../aws/w2.py $thing_id/control test:callsetrssiI99Z >>$test_log
+python ../../aws/w2.py $thing_id/control waldo:setrssir99Z >>$test_log
+python ../../aws/w2.py $thing_id/control waldo:setrssiI99Z >>$test_log
 testcase "check the logs from waldo: should show a command... and light should go blue and light blue" TC7
 fi
 }
@@ -82,21 +82,21 @@ fi
 TC9(){
 echo "Reset Waldo"
 if [ $1 == "run" ]; then
-python ../../aws/w2.py $thing_id/control test:rstw >>$test_log
+python ../../aws/w2.py $thing_id/control syst:rstw >>$test_log
 testcase "check the logs from waldo: should show a reset" TC9
 fi
 }
 TC10(){
 echo "Reset Izi"
 if [ $1 == "run" ]; then
-python ../../aws/w2.py $thing_id/control test:rsti >>$test_log
+python ../../aws/w2.py $thing_id/control syst:rsti >>$test_log
 testcase "check the logs from Izi: should show a reset" TC10
 fi
 }
 TC11(){
 echo "Format file system"
 if [ $1 == "run" ]; then
-python ../../aws/w2.py $thing_id/control test:form >>$test_log
+python ../../aws/w2.py $thing_id/control file:form >>$test_log
 testcase "check the logs from Izi: should show something" TC11
 fi
 }
@@ -129,7 +129,7 @@ fi
 TC15(){
 echo "Erase wifi credentials (TP-LINK_66150A is: 6350 5931)"
 if [ $1 == "run" ]; then
-python ../../aws/w2.py $thing_id/control test:clrw >>$test_log
+python ../../aws/w2.py $thing_id/control syst:clrw >>$test_log
 testcase "check the logs from Izi: should show something" TC15
 fi
 }
@@ -168,22 +168,22 @@ fi
 TC19(){
 echo "FOTA: swap slot (back one version)"
 if [ $1 == "run" ]; then
-../../aws/w2.py $thing_id/control test:slot
+../../aws/w2.py $thing_id/control fota:slot
 testcase "check the logs from IZI" TC19
 fi
 }
 TC20(){
 echo "set interval to 1 min"
 if [ $1 == "run" ]; then
-../../aws/w2.py $thing_id/control test:callinterval01Z
+../../aws/w2.py $thing_id/control waldo:interval01Z
 testcase "check the logs from IZI" TC20
 fi
 }
 TC21(){
 echo "delete file hllo.wav"
 if [ $1 == "run" ]; then
-../../aws/w2.py $thing_id/control test:delfhllo.wav
-../../aws/w2.py $thing_id/control test:rept
+../../aws/w2.py $thing_id/control file:delfhllo.wav
+../../aws/w2.py $thing_id/control rept:fs
 testcase "check the logs from IZI" TC21
 fi
 }

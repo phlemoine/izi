@@ -163,28 +163,28 @@ void topic_received(MessageData *md) {
         printf("Turning off blue LED\n");
         led_blue_off();
 
-    } else if (!strncmp(message->payload+4, ".wav", 4)) {
-        ((char*)message->payload)[8]=0;
-        printf("Play %s\n",(char*)message->payload);
-        request_playback(message->payload);
-    } else if (!strncmp(message->payload, "test:dwlf", 9)) {
+    } else if (!strncmp(message->payload, "play:", 5)) {
+        ((char*)message->payload)[13]=0;
+        printf("Play %s\n",(char*)message->payload+5);
+        request_playback(message->payload+5);
+    } else if (!strncmp(message->payload, "file:dwlf", 9)) {
         *((char*)message->payload+message->payloadlen)=0;
         request_download(message->payload+9);
-    } else if (!strncmp(message->payload, "test:delf", 9)) {
+    } else if (!strncmp(message->payload, "file:delf", 9)) {
         *((char*)message->payload+message->payloadlen)=0;
         delete_file(message->payload+9);
-    } else if (!strncmp(message->payload, "test:rgb", 8)) {
-        ws2812_control_rgb(message->payload+8);
-    } else if (!strncmp(message->payload, "test:col", 8)) {
-        ws2812_control_color(message->payload+8);
-    } else if (!strncmp(message->payload, "test:call", 9)) {
+    } else if (!strncmp(message->payload, "led:rgb", 7)) {
+        ws2812_control_rgb(message->payload+7);
+    } else if (!strncmp(message->payload, "led:col", 7)) {
+        ws2812_control_color(message->payload+7);
+    } else if (!strncmp(message->payload, "waldo:", 6)) {
         *((char*)message->payload+message->payloadlen)=0;
-        call_waldo(message->payload+9);
-    } else if (!strncmp(message->payload, "form_fs",  7)) {
+        call_waldo(message->payload+6);
+    } else if (!strncmp(message->payload, "file:form", 9)) {
         format_fs();
-    } else if (!strncmp(message->payload, "rept_fs",  7)) {
+    } else if (!strncmp(message->payload, "rept:fs",  7)) {
         report_fs();
-    } else if (!strncmp(message->payload, "rept_mem", 8)) {
+    } else if (!strncmp(message->payload, "rept:mem", 8)) {
         report_mem();
 
 //test and maintenance commands
@@ -195,11 +195,11 @@ void topic_received(MessageData *md) {
         init_hardware(IZI_AUDIO); //for test, huh? audio init does nothing but take sema
     } else if (!strncmp(message->payload, "test:give", 9)) {
         hardware_release();   //for test, huh?
-    } else if (!strncmp(message->payload, "test:rstw", 9)) {
+    } else if (!strncmp(message->payload, "syst:rstw", 9)) {
         reset_waldo();
     } else if (!strncmp(message->payload, "test:prgw", 9)) {
         init_hardware(IZI_PROGWALDO);
-    } else if (!strncmp(message->payload, "test:rsti", 9)) {
+    } else if (!strncmp(message->payload, "syst:rsti", 9)) {
         izi_system_restart(ERROR_TEST_RESTART);
     } else if (!strncmp(message->payload, "test:ldon", 9)) {
         hardware_led_ctrl_on();
@@ -214,17 +214,17 @@ void topic_received(MessageData *md) {
           else       { printf("ok at %x\n",(int)p[j]); j++;  }
         }
         for (i=0;i<j;i++) vPortFree(p[i]);
-    } else if (!strncmp(message->payload, "clrw", 4)) {
+    } else if (!strncmp(message->payload, "syst:clrw", 4)) {
         struct sdk_station_config* c;
         c=IZI_MALLOC(sizeof(struct sdk_station_config));
         memset(c,0,sizeof(struct sdk_station_config));
         sdk_wifi_station_set_config(c);
         IZI_FREE(c);
+    } else if (!strncmp(message->payload, "fota:slot", 9)) {
+        fota_all_in_one(FOTA_SWAP, NULL);
     } else if (!strncmp(message->payload, "fota:", 5)) {
         *((char*)message->payload+message->payloadlen)=0;
         fota_all_in_one(FOTA_FILE, message->payload+5);
-    } else if (!strncmp(message->payload, "test:slot", 9)) {
-        fota_all_in_one(FOTA_SWAP, NULL);
     } else if (!strncmp(message->payload, "test:2chn", 9)) {
         use2channels=1;
     }
