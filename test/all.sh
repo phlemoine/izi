@@ -111,7 +111,8 @@ TC13(){
 echo "force izi to report status"
 if [ $1 == "run" ]; then
 mysql -u dev izi -e "select thing_id,version,file_system_used,last_seen,now() from izi_device where thing_id='$thing_id';"
-python ../../aws/w2.py $thing_id/control test:rept >>$test_log
+python ../../aws/w2.py $thing_id/control rept_fs  >>$test_log
+python ../../aws/w2.py $thing_id/control rept_mem >>$test_log
 read -p "press enter to run sql query" enter
 mysql -u dev izi -e "select thing_id,version,file_system_used,last_seen,now() from izi_device where thing_id='$thing_id';"
 testcase "check database to see updated timestamp and FS usage" TC13
