@@ -21,6 +21,7 @@
 
 #include "izi8266.h"
 #include "ws2812_i2s.h"
+#include "client_config.h"
 
 // program const
 #define AP_SSID "IZI-3615"
@@ -141,9 +142,20 @@ void receive_config() {
     netconn_write(client, buf, strlen(buf), NETCONN_COPY);
     snprintf(buf, sizeof(buf), "Free heap %d bytes\r\n", (int)xPortGetFreeHeapSize());
     netconn_write(client, buf, strlen(buf), NETCONN_COPY);
-    snprintf(buf, sizeof(buf), "Your address is %d.%d.%d.%d\r\n\r\n",
+    snprintf(buf, sizeof(buf), "Your address is %d.%d.%d.%d\r\n",
              ip4_addr1(&client_addr), ip4_addr2(&client_addr),
              ip4_addr3(&client_addr), ip4_addr4(&client_addr));
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), "I am %s\r\n",get_sub_topic());
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    struct sdk_station_config config;
+    sdk_wifi_station_get_config(&config);
+    snprintf(buf, sizeof(buf), "Wifi config:\r\nSSID:%s\r\nPswd:%s\r\n",config.ssid,config.password);
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), "\r\n");
     netconn_write(client, buf, strlen(buf), NETCONN_COPY);
 
     struct netbuf *nbuf=NULL;
@@ -221,6 +233,7 @@ void init_wifi() {
     struct sdk_station_config *config;
     config = pvPortMalloc(sizeof(struct sdk_station_config));
     sdk_wifi_station_get_config(config);
+    IDEB printf("Wifi config:\nSSID:%s\nPswd:%s\n",config->ssid,config->password);
     if ((config->ssid[0]==0) || (config->ssid[0]==0xff)) {
         ws2812_control_color(COLOR_INVALID_CONFIG);
         getconfig_ap_mode();
