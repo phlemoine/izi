@@ -102,8 +102,8 @@ void izi_system_restart(RESTART_REASON_t);
 // messages
 // 123456789012345678901234567890|1
 // {"hello","123456"}            | <-- code can be empty
-// {"playback":"ok"}             |
-// {"playback":"error"}          |
+// {"playback":"ok","f":"1234"}  |
+// {"playback":"fail","f":"1234"}|
 // {"fs":"99","t":"12345678"}    |
 // {"h":"12345","t":"12345678"}  |
 // {"ver":"1.0 20170223 0705"}   | <-- strip seconds out and reformat date
@@ -111,8 +111,8 @@ void izi_system_restart(RESTART_REASON_t);
 // {"reboot":0}                  |
 //
 #define MSG_HELLO          "{\"hello\":\"xxxxxx\"}"              // 6 digits code can be empty
-#define MSG_PLAYBACK_OK    "{\"playback\":\"ok\"}"
-#define MSG_PLAYBACK_ERROR "{\"playback\":\"error\"}"
+#define MSG_PLAYBACK_OK    "{\"playback\":\"ok\",\"f\":\"Xwav\"}"
+#define MSG_PLAYBACK_ERROR "{\"playback\":\"fail\",\"f\":\"Xwav\"}"
 #define MSG_STATUS_VERSION "{\"ver\":\"1.0 20170223 0705\"}"     // strip seconds out and reformat date
 #define MSG_STATUS_FS      "{\"fs\":\"%02u\",\"t\":\"%u\"}"
 #define MSG_STATUS_MEM     "{\"h\":\"%u\",\"t\":\"%u\"}"

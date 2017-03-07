@@ -45,6 +45,9 @@ uint8_t file_buf[DMA_BUFFER_SIZE/2];
 #endif
 volatile uint8_t use2channels=0;
 
+#define AUDIO_PB_OK    1
+#define AUDIO_PB_ERROR 0
+
 //audio wav player
 /**
  * Create a circular list of DMA descriptors
@@ -276,6 +279,25 @@ bool request_playback(char* filename){
     return true;
 }
 
+void post_playback_result(int res, char* filename) {
+
+    char msg[PUB_MSG_MAX_SIZE];
+    char *c;
+
+    if (res == AUDIO_PB_OK) {
+        strncpy(msg,MSG_PLAYBACK_OK,sizeof(msg));
+    } else {
+        strncpy(msg,MSG_PLAYBACK_ERROR,sizeof(msg));
+    }
+
+    c = strchr(msg, 'X');
+    *c++=filename[0];
+    *c++=filename[1];
+    *c++=filename[2];
+    *c++=filename[3];
+    postfor_publish(msg);
+}
+
 void tskplaywav(void *pvParameters) {
 
   char filename[FILE_NAME_SIZE];
@@ -295,9 +317,9 @@ void tskplaywav(void *pvParameters) {
     {
         IDEB2 printf("%s: play %s\n",__func__,filename);
         if ( playback_wav(filename) < 0)
-            postfor_publish(MSG_PLAYBACK_ERROR);
+            post_playback_result(AUDIO_PB_ERROR,filename);
         else
-            postfor_publish(MSG_PLAYBACK_OK);
+            post_playback_result(AUDIO_PB_OK,filename);
 
 #ifdef DEBUG_FILE_SYSTEM_SLOW
 delete_file(filename);
