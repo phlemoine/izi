@@ -289,10 +289,18 @@ void tskdownload(void* pvParameters) {
 
     IDEB print_mem_status(__func__);
     IDEB print_fs_info(__func__);
-    IDEB printf("%s: downloading %s\n",__func__,item.filename);
-    rc = download_file (get_host_addr(), get_path_name(), item.filename);
-    IDEB printf("%s: File %s download: %s (rc=%d)\n",__func__,item.filename,(rc>0?"success":"failed"),rc);
-    IDEB print_fs_info(__func__);
+
+    // check if file has alread been downloaded
+    //  there are scenarios where host requests a download and a playback before download has completed
+    if (file_exists(item.filename)) {
+        IDEB printf("%s: file %s already exists. skipping download\n",__func__,item.filename);
+        rc=1; // simulate successful download
+    } else {
+        IDEB printf("%s: downloading %s\n",__func__,item.filename);
+        rc = download_file (get_host_addr(), get_path_name(), item.filename);
+        IDEB printf("%s: File %s download: %s (rc=%d)\n",__func__,item.filename,(rc>0?"success":"failed"),rc);
+        IDEB print_fs_info(__func__);
+    }
     if ( (rc>0) && (item.callback) ) {
         typedef void (*call_back) (char*);
         ((call_back)item.callback)(item.filename);

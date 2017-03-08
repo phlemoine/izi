@@ -54,14 +54,14 @@
 // stack sizes
 // min seen...
 //   audio : 32
-//   tsklauncher : 52
+//   tsklauncher : overflow on march 8 with 206. bumping up to 216
 //   download : 96 (add an overflow during OTA with 250?)
 //   init : overflow at 1536 in march'17 raising up to 1700
 //   loop : 56
 //   waldo : overflows on thing6 in march'17 ... was 44. raising up by 25 words
 //   ws2812 : 28
 #define STACK_AUDIO    220
-#define STACK_LAUNCHER 206
+#define STACK_LAUNCHER 216
 #define STACK_DOWNLOAD 320
 #define STACK_MQTTINIT 1700
 #define STACK_MQTTLOOP 290
