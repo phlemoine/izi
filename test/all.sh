@@ -250,7 +250,7 @@ else
     fi
   ;;
   "edit")   vi $test_report ;;
-  "thing")  echo $2 >"test/thing_id" ;;
+  "thing")  echo $2 >"test/thing_id"; echo -n "now using ";cat test/thing_id ;;
   "cumul")  test/cumul_results.sh $NUM_TC  ;;
   "oldest") test/oldest_tests.sh  $NUM_TC  ;;
   *) echo "invalid command. exiting";;
