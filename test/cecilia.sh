@@ -6,12 +6,12 @@ cnt=$2
 
 for (( i=0 ; i<$cnt ; i++ ))
 do
-  python ../../aws/w2.py $1/control test:cole
+  python ../../aws/w2.py $1/control led:cole
   sleep 1
-  python ../../aws/w2.py $1/control test:colt
+  python ../../aws/w2.py $1/control led:colt
   sleep 1
-  python ../../aws/w2.py $1/control test:coll
+  python ../../aws/w2.py $1/control led:coll
   sleep 1
 done
-python ../../aws/w2.py $1/control test:rgb0x000000
+python ../../aws/w2.py $1/control led:rgb0x000000
 
