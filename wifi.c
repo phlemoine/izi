@@ -65,6 +65,8 @@ int wait_wifi_connection() {
         } else if (status == STATION_CONNECT_FAIL) {
             IERR printf("WiFi: connection failed\n");
             break;
+        } else if (status == STATION_IDLE) {
+            sdk_wifi_station_connect();
         }
         --retries;
     } while ((status != STATION_GOT_IP) && (retries));
