@@ -252,7 +252,7 @@ void tsklauncher(void *pvParameters) {
     vTaskDelay(6000 / portTICK_RATE_MS);
 // init mqtt
 #ifndef DEBUG_NO_START_MQTT
-    if (xTaskCreate(&tskmqttinit, (int8_t *) "tskmqttinit", 1536, NULL, PRIO_MQTT, NULL)
+    if (xTaskCreate(&tskmqttinit, (int8_t *) "tskmqttinit", STACK_MQTTINIT, NULL, PRIO_MQTT, NULL)
        !=pdPASS) { IERR printf("Error in creating init task\n"); izi_system_restart(ERROR_TSK_CREATE); }
 // wait for mqtt to be initialized and exit
     vTaskDelay(13000 / portTICK_RATE_MS);
