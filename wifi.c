@@ -22,11 +22,12 @@
 #include "izi8266.h"
 #include "ws2812_i2s.h"
 #include "client_config.h"
+#include "build_defs.h"
 
 // program const
 #define AP_SSID "IZI-3615"
 #define AP_PSK "awesomeizi"
-#define TELNET_PORT 23
+#define LISTEN_PORT 80
 
 volatile uint8_t wifi_alive = 0;
 
@@ -101,6 +102,10 @@ void goto_ap_mode() {
         .ssid_len = strlen(AP_SSID),
         .authmode = AUTH_WPA_WPA2_PSK,
         .password = AP_PSK,
+        /*
+        .authmode = AUTH_OPEN,
+        .password = "",
+        */
         .max_connection = 1,
         .beacon_interval = 100,
     };
@@ -118,7 +123,7 @@ void receive_config() {
       IERR printf("%s: Failed to allocate socket\n",__func__);
       return;
     }
-    netconn_bind(nc, IP_ADDR_ANY, TELNET_PORT);
+    netconn_bind(nc, IP_ADDR_ANY, LISTEN_PORT);
     netconn_listen(nc);
 
     struct netconn *client = NULL;
@@ -135,36 +140,20 @@ void receive_config() {
     uint16_t port_ignore;
     netconn_peer(client, &client_addr, &port_ignore);
 
-    char buf[80];
-    snprintf(buf, sizeof(buf), "Version %s\r\n",
-	     IZI_VERSION);
-    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
-    snprintf(buf, sizeof(buf), "Uptime %d seconds\r\n",
-	     xTaskGetTickCount()*portTICK_RATE_MS/1000);
-    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
-    snprintf(buf, sizeof(buf), "Free heap %d bytes\r\n", (int)xPortGetFreeHeapSize());
-    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
-    snprintf(buf, sizeof(buf), "Your address is %d.%d.%d.%d\r\n",
-             ip4_addr1(&client_addr), ip4_addr2(&client_addr),
-             ip4_addr3(&client_addr), ip4_addr4(&client_addr));
-    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
 
-    snprintf(buf, sizeof(buf), "I am %s\r\n",get_sub_topic());
-    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+    char buf[150];
 
     struct sdk_station_config config;
     sdk_wifi_station_get_config(&config);
-    snprintf(buf, sizeof(buf), "Wifi config:\r\nSSID:%s\r\nPswd:%s\r\n",config.ssid,config.password);
-    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
-
-    snprintf(buf, sizeof(buf), "\r\n");
-    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+    IDEB printf("SSID:%s\r\npwd:%s\r\n",config.ssid,config.password);
 
     struct netbuf *nbuf=NULL;
     int dest=0,d=0;
+    char parse='X';
     struct sdk_station_config c;
     memset(&c,0,sizeof(struct sdk_station_config));
-    memset(buf,0,sizeof(buf)); // reuse buf for temp code
+    char temp_code[10];
+    memset(temp_code,0,sizeof(temp_code));
 
     IDEB printf("%s: Waiting for AP info\n",__func__);
     // receive data until we are happy
@@ -177,34 +166,128 @@ void receive_config() {
             netbuf_data(nbuf, (void**)&data, &len);
 
 IDEB printf("%s: data received: len %d\n",__func__,len);
-if (len==24) continue;//TODO : might be a telnet header, not required for real usage
             // move data to where it belongs
+            //  receiving a GET request with parameters as:
+            //   s for SSID
+            //   p for password
+            //   c for temp code
+            //
+            //   parse GET request and identify parameter being read
+            //   - starts with ? or &
+            //   - param name is 1 char
+            //   - should immediately follow ? or &
+            //   - should be followed by =
+            //   - value is any length until next &
+            //
+            //   parse: parse phase state
+            //   - X: flag to ignore char until first param (found with '?')
+            //   - P: parsing a param name
+            //   - S: waiting for the = sign
+            //   - V: parsing a value
+            //   - D: Done
             for (int i=0;i<len;i++) {
-IDEB printf("%s: data received: %c\n",__func__,data[i]);
-                if (data[i]=='\n') { dest++; d=0; continue;}
-                else if (data[i]<32)  continue;
-                else if (data[i]>127) continue;
-                switch (dest) {
-                    case 0: c.ssid[d++]    =data[i]; break;
-                    case 1: c.password[d++]=data[i]; break;
-                    case 2: buf[d++]       =data[i]; break;
+IDEB printf("%c %c \n",data[i],parse);
+                if (parse=='X' && data[i]!='?') { continue; }
+                else if ((data[i] == '&') || (data[i] == '?')) { parse='P'; continue; }
+                else if (parse=='P' && data[i] == 's') { dest=0; parse='S'; continue; }
+                else if (parse=='P' && data[i] == 'p') { dest=1; parse='S'; continue; }
+                else if (parse=='P' && data[i] == 'c') { dest=2; parse='S'; continue; }
+                else if (data[i] == '=') { parse='V'; d=0; }
+                else if (data[i] == ' ') { parse='D'; break; }
+                else if (parse == 'V') {
+                    switch (dest) {
+                        case 0: c.ssid[d++]    =data[i]; break;
+                        case 1: c.password[d++]=data[i]; break;
+                        case 2: temp_code[d++] =data[i]; break;
+                    }
                 }
             }
         } while(netbuf_next(nbuf) >= 0);
         netbuf_delete(nbuf);
 
-        if (dest==3) break;
+        if (parse=='D') break;
     }
 
-    IDEB printf("%s: AP info received: %s, %s\n",__func__,c.ssid,c.password);
-
-    //netconn_close(conn);
-    netconn_delete(client);
+    IDEB printf("<- end\n%s: AP info received: %s, %s\n",__func__,c.ssid,c.password);
 
     // store temp code in file
     int fdw = open(TEMP_CODE_FILENAME, O_WRONLY|O_CREAT, 0);
-    write(fdw, buf, strlen(buf));
+    write(fdw, temp_code, strlen(temp_code));
     close(fdw);
+
+    // all good ?
+    //  send a redirect... indeed, the config from html page cannot query over http...
+    //  so the implementation is to have the brower querying over http as a form submit
+    //  and the device to redictect to next page
+#define URL "https://api.i2hcomm.com:8443/izi-web/redirfromdevice.jsp"
+    char thing_id[20];
+    strncpy(thing_id,get_sub_topic(),sizeof(thing_id));
+    char *s=strchr(thing_id,'/');
+    *s=0;
+/*
+ * version with HTTP redirect. not ideal, as connection drops, browser displays a connection lost page
+ */
+#define PAGE_HEADER  "<html><body style=\"background-color:#dcf5bd;\">"
+#define MESSAGE_WAIT "<h2 style=\"font-size=4em;text-align:center;font-family:Verdana;background-color:#cdafd1;"\
+                     "color:#000000;padding-top: 10px; padding-bottom: 10px; padding-left: 5px; padding-right: 5px;\""\
+                     "Configuration in progress... Please hold on...</h2>"
+#define HTML_END     "</body></html>"
+
+    snprintf(buf, sizeof(buf), "HTTP/1.0 200 OK\r\n");
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), "Refresh: 5; url=%s?c=%s&v=%c%c%c%c&thing=%s\r\n",
+            URL,temp_code,
+	        BUILD_HOUR_CH0, BUILD_HOUR_CH1, BUILD_MIN_CH0, BUILD_MIN_CH1,
+            thing_id);
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), "Content-type: text/html\r\n");
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), "Content-length: %d\r\n",
+            strlen(PAGE_HEADER)+
+            strlen(MESSAGE_WAIT)+
+            strlen(HTML_END));
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), "\r\n");
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), PAGE_HEADER);
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), MESSAGE_WAIT);
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), HTML_END);
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+/*
+    // unused:
+    snprintf(buf, sizeof(buf), "{\"status\":\"OK\"},\r\n");
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), "{\"version\":\"%s %c%c%c%c\"},\r\n",
+	     IZI_VERSION, BUILD_HOUR_CH0, BUILD_HOUR_CH1, BUILD_MIN_CH0, BUILD_MIN_CH1);
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+    snprintf(buf, sizeof(buf), "{\"uptime\",%d},\r\n",
+	     xTaskGetTickCount()*portTICK_RATE_MS/1000);
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+    snprintf(buf, sizeof(buf), "{\"heap\":%d},\r\n", (int)xPortGetFreeHeapSize());
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+    snprintf(buf, sizeof(buf), "{\"address\":\"%d.%d.%d.%d\"},\r\n",
+             ip4_addr1(&client_addr), ip4_addr2(&client_addr),
+             ip4_addr3(&client_addr), ip4_addr4(&client_addr));
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+
+    snprintf(buf, sizeof(buf), "{\"serial\":\"%s\"},\r\n",get_sub_topic());
+    netconn_write(client, buf, strlen(buf), NETCONN_COPY);
+*/
+
+    netconn_close(client);
+    vTaskDelay(1000 / portTICK_RATE_MS);
+    netconn_delete(client);
 
     // set config, reboot
     sdk_wifi_set_opmode (STATION_MODE);
@@ -216,7 +299,7 @@ IDEB printf("%s: data received: %c\n",__func__,data[i]);
 void tskapmode (void *pvParameters) {
     goto_ap_mode();
     receive_config();
-    vTaskDelay(10000 / portTICK_RATE_MS);
+    vTaskDelay(2000 / portTICK_RATE_MS);
     izi_system_restart(RESTART_WIFI_CONFIG);
 }
 
@@ -224,7 +307,7 @@ void getconfig_ap_mode(void) {
     IDEB printf("%s: started\n", __func__);
 
     xTaskCreate(tskapmode, (signed char *)"tskapmode", 512, NULL, 2, NULL);
-    vTaskDelay(portMAX_DELAY); // never coming back without a reboot 
+    vTaskDelay(portMAX_DELAY); // never coming back without a reboot
 }
 
 void init_wifi() {
