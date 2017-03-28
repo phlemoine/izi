@@ -104,6 +104,23 @@ void hello() {
         close(fdr);
         postfor_publish(msg);
         rename_file(REBOOT_CODE_FILENAME,"x");
+
+    } else {
+        // read restart reason
+        /* enum sdk_rst_reason {
+            DEFAULT_RST	  = 0,
+            WDT_RST	      = 1,
+            EXCEPTION_RST = 2,
+            SOFT_RST      = 3
+        };*/
+        struct sdk_rst_info* rst_info=NULL;
+        rst_info = sdk_system_get_rst_info();
+        IDEB printf("Restart reason: %d\r\n",rst_info->reason);
+        // format reboot code in json string
+        strncpy(msg,MSG_RESTART_REASN2,PUB_MSG_MAX_SIZE); // MSG_RESTART_REASN2 "{\"reboot_inv\":0}"
+        c=strchr(msg,':')+1;
+        *c=rst_info->reason+0x30;
+        postfor_publish(msg);
     }
 
     // send build version

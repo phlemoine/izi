@@ -110,7 +110,8 @@ void izi_system_restart(RESTART_REASON_t);
 // {"h":"12345","t":"12345678"}  |
 // {"ver":"1.0 20170223 0705"}   | <-- strip seconds out and reformat date
 // {"found_waldo":"X"}           |
-// {"reboot":0}                  |
+// {"reboot_self":0}             |
+// {"reboot_wdt":0}              |
 //
 #define MSG_HELLO          "{\"hello\":\"xxxxxx\"}"              // 6 digits code can be empty
 #define MSG_PLAYBACK_OK    "{\"playback\":\"ok\",\"f\":\"Xwav\"}"
@@ -119,6 +120,7 @@ void izi_system_restart(RESTART_REASON_t);
 #define MSG_STATUS_FS      "{\"fs\":\"%02u\",\"t\":\"%u\"}"
 #define MSG_STATUS_MEM     "{\"h\":\"%u\",\"t\":\"%u\"}"
 #define MSG_STATUS_WALDO   "{\"found_waldo\":\"X\"}"
-#define MSG_RESTART_REASON "{\"reboot\":0}"
+#define MSG_RESTART_REASON "{\"reboot_self\":0}"
+#define MSG_RESTART_REASN2 "{\"reboot_wdt\":0}"
 ;
 #endif
