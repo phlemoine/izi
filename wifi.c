@@ -30,6 +30,7 @@
 #define LISTEN_PORT 80
 
 volatile uint8_t wifi_alive = 0;
+static xQueueHandle msg_waitconfig_queue;
 
 
 uint8_t get_wifi_alive() {
@@ -40,7 +41,7 @@ void set_wifi_alive(uint8_t status) {
   printf("%s: wifi is %s\n",__func__,status?"alive":"dead");
 }
 
-int wait_wifi_connection() {
+int wait_wifi_connection(uint8_t* _status) {
     uint8_t status = 0;
     uint8_t retries = 60;
     static uint8_t blinker = 0;
@@ -81,6 +82,9 @@ int wait_wifi_connection() {
             set_wifi_alive(1);
         }
     }
+
+    // return error code if requested
+    if (_status) *_status=status;
 
     IDEB printf("%s: exit -", __func__);
     IDEB print_mem_status(NULL);
@@ -131,7 +135,7 @@ void receive_config() {
 
     if ( err != ERR_OK ) {
       if(client)
-	netconn_delete(client);
+	    netconn_delete(client);
         IERR printf("%s: Failed to accept socket\n",__func__);
         return;
     }
@@ -296,17 +300,62 @@ IDEB printf("%c %c \n",data[i],parse);
 
 }
 
+void frc1_interrupt_handler(void)
+{
+    static int i=0;
+    if (i++<=2*60*10)  return; // 2 minutes of 60 seconds. not sure why x10 needed
+    xQueueSendFromISR(msg_waitconfig_queue, "P", 0);
+}
+
+void arm_timer() {
+    /* stop timer and mask interrupts as a precaution */
+    timer_set_interrupts(FRC1, false);
+    timer_set_run(FRC1, false);
+
+    /* set up ISRs */
+    _xt_isr_attach(INUM_TIMER_FRC1, frc1_interrupt_handler);
+
+    /* configure timer frequencies */
+    timer_set_frequency(FRC1, 2*60*1000*1000); // miicro seconds
+
+    /* unmask interrupts and start timers */
+    timer_set_interrupts(FRC1, true);
+    timer_set_run(FRC1, true);
+}
+
 void tskapmode (void *pvParameters) {
+    // pvParameters contains error code that trigger this call TBCoded
     goto_ap_mode();
+
     receive_config();
-    vTaskDelay(2000 / portTICK_RATE_MS);
+    vTaskDelay(1000 / portTICK_RATE_MS);
     izi_system_restart(RESTART_WIFI_CONFIG);
 }
 
-void getconfig_ap_mode(void) {
+void getconfig_ap_mode(uint8_t status) {
     IDEB printf("%s: started\n", __func__);
 
-    xTaskCreate(tskapmode, (signed char *)"tskapmode", 512, NULL, 2, NULL);
+    xTaskCreate(tskapmode, (signed char *)"tskapmode", 512, &status, 2, NULL); // it's ok to pass status even if it is a stack var
+                                                                               // since the function never returns - see below
+
+    // if config is valid, start timer for X mins to wait for config then restart if nothing received
+    if (1==1) {
+    //    xTaskCreate(tskwaitcfg, (signed char *)"tskwaitcfg", 512, NULL, 2, NULL);
+        // msg queue for timer
+        msg_waitconfig_queue = xQueueCreate(WAITCFG_MSG_QUEUE, sizeof(char)*MAX_WAITCFG_MSG);
+
+        // start timer
+        arm_timer();
+
+        // wait for message ...
+        char sz_command[MAX_WAITCFG_MSG+1];
+        xQueueReceive(msg_waitconfig_queue, sz_command, portMAX_DELAY);
+
+        // ... and reboot
+        IDEB printf("%s bingo, no config in allocated time, reboot",__func__);
+        izi_system_restart(RESTART_WIFI_CONFIG);
+    }
+
     vTaskDelay(portMAX_DELAY); // never coming back without a reboot
 }
 
@@ -315,17 +364,18 @@ void init_wifi() {
     // if yes, try it. if not go to AP mode
     // trying credentials
     // if invalid or connection unsuccesful, go to AP mode
+    uint8_t status=-1;
     struct sdk_station_config *config;
     config = pvPortMalloc(sizeof(struct sdk_station_config));
     sdk_wifi_station_get_config(config);
     IDEB printf("Wifi config:\nSSID:%s\nPswd:%s\n",config->ssid,config->password);
     if ((config->ssid[0]==0) || (config->ssid[0]==0xff)) {
         ws2812_control_color(COLOR_INVALID_CONFIG);
-        getconfig_ap_mode();
+        getconfig_ap_mode(status);
     } else {
-        if (!wait_wifi_connection()) {
+        if (!wait_wifi_connection(&status)) {
             ws2812_control_color(COLOR_LOST_CONFIG); // we had a config, it's lost
-            getconfig_ap_mode();
+            getconfig_ap_mode(status);
         }
     }
     vPortFree(config);

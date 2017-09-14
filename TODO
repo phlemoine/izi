@@ -6,7 +6,7 @@ enhancements
   add checkpoint on message's lenght when publishing or receiving to ensure buffer are properly sized.
   monitor publish queue lenght
   report status after a download
-  manage reboot options with rboot
+  manage reboot options with reboot
   waldo comm loop to alternatively send/receive , not just receive and then only send
   secure download
 
@@ -24,7 +24,9 @@ critical features
     useful to know the user is home but not close, or close enough to talk to
   OTA for waldo
   AP configuration
-    update phone app with new protocol (sftp->socket)
+    update phone app with new protocol : sftp->socket... no no -> http server AND http request
+  verify file download.. md5 or file lenght
+  make config network open mode
 
 critical bugs
   bug 1: writing to file system takes too long after 700k
@@ -89,6 +91,7 @@ new Tests to be added/bug fixed:
   handle certificate provisioning
   bug 4 : conn issues
   set waldo's reporting interval configurable: TC20
+  reset every 2 minutes when waiting for config if wifi AP exist and password is supposed to be ok
 
 memory optimization
   MQTT:

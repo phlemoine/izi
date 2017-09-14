@@ -238,7 +238,7 @@ int get_file_and_write(int s, char* file) {
 taskYIELD();
 #endif
 }
-                    IDEB2 printf("read=%d, written:%d\n",r,w);
+                    IDEB printf("read=%d, written:%d\n",r,w);
                     if (w <= -1) {
                         IERR printf("FATAL : Write error %d\n",w);
                         break;
