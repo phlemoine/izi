@@ -231,7 +231,7 @@ void topic_received(MessageData *md) {
           else       { printf("ok at %x\n",(int)p[j]); j++;  }
         }
         for (i=0;i<j;i++) vPortFree(p[i]);
-    } else if (!strncmp(message->payload, "syst:clrw", 4)) {
+    } else if (!strncmp(message->payload, "syst:clrw", 9)) {
         struct sdk_station_config* c;
         c=IZI_MALLOC(sizeof(struct sdk_station_config));
         memset(c,0,sizeof(struct sdk_station_config));

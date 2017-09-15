@@ -185,6 +185,10 @@ int open_and_connect_socket(char* host, char* path, char* file) {
     return s;
 }
 
+// return codes:
+//  -1 : eror general
+//  -2 : http error
+//  < 10000: file system error
 int get_file_and_write(int s, char* file) {
 #ifdef DEBUG_FILE_SYSTEM_SLOW
 #define SOCKET_RECV_BUF_SIZE 512  // compiler will warn about redefinition
@@ -192,7 +196,7 @@ int get_file_and_write(int s, char* file) {
         uint8_t testmode=(!strncmp(file,TEST_FILE_NAME,TEST_FILE_NAME_LEN));
         int fdw = -1;
         char* recv_buf=NULL;
-        uint8_t wav_header_found=0;
+        uint8_t http_header_found=0, http_status_code_found=0;
         int i,r,w=0,rr=0;
 
         recv_buf = IZI_MALLOC(SOCKET_RECV_BUF_SIZE);
@@ -204,7 +208,36 @@ int get_file_and_write(int s, char* file) {
                 IDEB2 printf("...... received %d\n",r);
 
                 i=0;
-                while ( (!wav_header_found) && (i<r) ) {
+                // search http status code
+                //   expecting: HTTP/1.1 404 Not Found\d\a
+                while ( (!http_status_code_found) && (i<r) ) {
+                    IDEB2 printf ("pos %d:%c\n",i,recv_buf[i]);
+                    IDEB if (recv_buf[i]<32) printf ("\\%x",recv_buf[i]);
+                         else printf ("%c",recv_buf[i]);
+                    if ( recv_buf[i]  =='H'
+                       &&recv_buf[i+1]=='T'
+                       &&recv_buf[i+2]=='T'
+                       &&recv_buf[i+3]=='P' )
+                    {
+                        int code=0;
+                        http_status_code_found=1;
+                        i+=9; // move index to actual data
+                        code =(recv_buf[i++]-'0')*100;
+                        code+=(recv_buf[i++]-'0')*10;
+                        code+=(recv_buf[i++]-'0')*1;
+                        IDEB printf("\nhttp code found at pos #%d: HTTP %d\n",i,code);
+                        if (code!=200) {
+                            lwip_close(s);
+                            IZI_FREE(recv_buf);
+                            return -2;
+                        }
+                    }
+                    else
+                       i++;
+                }
+
+                // search http header end
+                while ( (!http_header_found) && (i<r) ) {
                     IDEB2 printf ("pos %d:%c\n",i,recv_buf[i]);
                     IDEB if (recv_buf[i]<32) printf ("\\%x",recv_buf[i]);
                          else printf ("%c",recv_buf[i]);
@@ -214,7 +247,7 @@ int get_file_and_write(int s, char* file) {
                        &&recv_buf[i+3]=='\n' )
                     {
                         IDEB printf("\nheader found at pos #%d\n",i);
-                        wav_header_found=1; 
+                        http_header_found=1;
                         i+=4; // move index to actual data
                         rr=r-i;
                         fdw = open(file, O_WRONLY|O_CREAT, 0);
@@ -230,14 +263,13 @@ int get_file_and_write(int s, char* file) {
                     else
                        i++;
                 }
-                if (wav_header_found) {
-                    if (testmode) w=1; else
-{
+                if (http_header_found) {
+                    if (testmode) w=1; else {
                       w = write(fdw, recv_buf+i, r-i);
 #ifdef DEBUG_FILE_SYSTEM_SLOW
 taskYIELD();
 #endif
-}
+                    }
                     IDEB printf("read=%d, written:%d\n",r,w);
                     if (w <= -1) {
                         IERR printf("FATAL : Write error %d\n",w);

@@ -13,6 +13,7 @@ enhancements
 annoying bugs
   reduce 15s timeout when receiving from waldo
   if err 404... a file is still created
+    see bug #5
   if server sends \n\n we're screwed
   requested color assignment may be interrupted, resulting in wrong color code being sent
 
@@ -27,6 +28,7 @@ critical features
     update phone app with new protocol : sftp->socket... no no -> http server AND http request
   verify file download.. md5 or file lenght
   make config network open mode
+  only reboot after 2 mins if was config valid
 
 critical bugs
   bug 1: writing to file system takes too long after 700k
