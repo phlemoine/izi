@@ -1,0 +1,33 @@
+bug #1 - attn 2 bug trackers
+download file failed but no error message. likely that socket=0 is valid
+
+log:
+WiFi: Connected^M
+set_wifi_alive: wifi is alive^M
+wait_wifi_connection: exit - free heap 36808, free stack 192^M
+red:7f,green:7f,blue:0^M
+tskws2812: free heap 36920, free stack 36^M
+tskdownload: free heap 36920, free stack 732^M
+tskdownload: file system: total:956561, used:502^M
+tskdownload: downloading hllo.wav^M
+open_and_connect_socket: Download file hllo.wav^M
+open_and_connect_socket: free heap 34724, free stack 580^M
+tskdownload: File hllo.wav download: failed (rc=0)^M
+tskdownload: file system: total:956561, used:502^M
+tskmqttinit: started - free heap 27956, free stack 6260^M
+Connecting with MQTT client id = ESP-5CCF7F023F7C^M
+tskmqttinit: Connecting to MQTT server a2ouryztz2hgke.iot.us-east-1.amazonaws.com^M
+handle_error: Error: -17168^M
+handle_error: Error: -17168^M
+MQTT didnt connect in 13secsFatal exception (28): ^M
+
+fix  in file.c, line 300, if s>=0
+
+
+
+bug #2
+after a playback failure, a garbage mesage is pusblished
+ex: tskmqttloop: Publishing: #@1022▒0#@h*
+happened in thing3 oct-1, but seen before
+happened after a init descriptor failure, allocating 5 blocks instead of 6 min
+

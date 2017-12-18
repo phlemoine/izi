@@ -136,16 +136,46 @@ void led_blue_off() {
 }
 
 void reset_waldo() {
+    // GPIO3 IZI ==> GPIO15 W
     PIN_FUNC_SELECT(PERIPHS_IO_MUX_U0RXD_U, FUNC_GPIO3);
-    PIN_PULLUP_DIS(PERIPHS_IO_MUX_U0RXD_U);
-    gpio_enable(3, GPIO_OUTPUT); // force waldo's gpio15 to 0 to ensure boot
-    gpio_write(3, 0);
-    gpio_write(GPIO_MAIN_TO_WALDO_RTS_MAIN_SIDE, 1);
-    gpio_write(GPIO_RST_WALDO, 1);
+//    PIN_PULLUP_DIS(PERIPHS_IO_MUX_U0RXD_U);
+    gpio_set_pullup(3, false, true);
+    gpio_enable(3, GPIO_OUTPUT);
+
+    // GPIO13 IZI ==> GPIO0 W
+    PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTCK_U, FUNC_GPIO13);
+    //PIN_PULLUP_DIS (PERIPHS_IO_MUX_MTCK_U);
+    //gpio_set_pullup(13, true, true);
+    //gpio_enable(13, GPIO_OUTPUT);
+//    gpio_enable(13, GPIO_INPUT); //GPIO0_W pulled up on board
+    gpio_enable(13, GPIO_OUT_OPEN_DRAIN);
+
+    // GPIO14 IZI ==> RESET W
+    PIN_FUNC_SELECT(PERIPHS_IO_MUX_MTMS_U, FUNC_GPIO14);
+    gpio_enable(GPIO_RST_WALDO, GPIO_OUTPUT);
+
+    // other pins, trying stuff
+    //gpio_enable(2, GPIO_INPUT);
+    //gpio_enable(5, GPIO_INPUT);
+    gpio_enable(2, GPIO_OUTPUT);
+    gpio_enable(5, GPIO_OUTPUT);
+    gpio_write(2, 0);
+    gpio_write(5, 0);
+//    gpio_enable(GPIO_0_WALDO, GPIO_INPUT);
+//    gpio_enable(GPIO_15_WALDO, GPIO_INPUT);
+//#define GPIO_0_WALDO 13
+//#define GPIO_15_WALDO 3
+
+    // reset flow
+    gpio_write(GPIO_RST_WALDO, 1);                  // reset high
     vTaskDelay(300 / portTICK_RATE_MS);
-    gpio_write(GPIO_RST_WALDO, 0);
+    gpio_write(GPIO_RST_WALDO, 0);                  // reset low
     vTaskDelay(300 / portTICK_RATE_MS);
-    gpio_write(GPIO_RST_WALDO, 1);
+    gpio_write(GPIO_15_WALDO,  0);                  // waldo's GPIO15 to 0
+    //gpio_write(GPIO_0_WALDO,   1);                  // waldo's GPIO0  to 1
+    vTaskDelay(300 / portTICK_RATE_MS);
+    gpio_write(GPIO_RST_WALDO, 1);                  // reset high
+
 }
 inline void hardware_audio_amp_on() {
     gpio_enable(GPIO_MAX98357A_SD, GPIO_OUT_OPEN_DRAIN);
@@ -163,4 +193,8 @@ inline void hardware_led_ctrl_on() {
 inline void hardware_led_ctrl_off() {
     gpio_write(GPIO_LED_CONTROL, LED_CONTROL_OFF); // shutdown led control
     vTaskDelay(100 / portTICK_RATE_MS);
+}
+void gpio_control(int gpio,int val) {
+    gpio_enable(gpio, GPIO_OUTPUT);
+    gpio_write(gpio, val);
 }

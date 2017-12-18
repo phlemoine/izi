@@ -71,7 +71,7 @@ void report_fs() {
 */
     snprintf(msg, sizeof(msg), MSG_STATUS_FS, // "{"fs":"%02u","t":"%u"}"
         get_fs_usage(), xTaskGetTickCount() );
-    postfor_publish(msg);
+    postfor_publish(msg,NO_CRITICAL_MSG);
 }
 
 void report_mem() {
@@ -79,7 +79,7 @@ void report_mem() {
 
     snprintf(msg, sizeof(msg), MSG_STATUS_MEM, // "{"h":"%u","t":"%u"}"
         xPortGetFreeHeapSize(), xTaskGetTickCount() );
-    postfor_publish(msg);
+    postfor_publish(msg,NO_CRITICAL_MSG);
 }
 
 void hello() {
@@ -94,7 +94,7 @@ void hello() {
         read (fdr, c+2, 6);
         close(fdr);
     }
-    postfor_publish(msg);
+    postfor_publish(msg,CRITICAL_MSG);
 
     // did we restart? send code
     if (file_exists(REBOOT_CODE_FILENAME)) {
@@ -102,7 +102,9 @@ void hello() {
         fdr=open(REBOOT_CODE_FILENAME,O_RDONLY);
         read (fdr, msg, PUB_MSG_MAX_SIZE);
         close(fdr);
-        postfor_publish(msg);
+        if (!*msg) // empty string
+            strncpy(msg,MSG_RESTART_REASON,PUB_MSG_MAX_SIZE); // MSG_RESTART_REASON "{\"reboot_self\":0}" => unknown reason
+        postfor_publish(msg,CRITICAL_MSG);
         rename_file(REBOOT_CODE_FILENAME,"x");
 
     } else {
@@ -117,10 +119,10 @@ void hello() {
         rst_info = sdk_system_get_rst_info();
         IDEB printf("Restart reason: %d\r\n",rst_info->reason);
         // format reboot code in json string
-        strncpy(msg,MSG_RESTART_REASN2,PUB_MSG_MAX_SIZE); // MSG_RESTART_REASN2 "{\"reboot_inv\":0}"
+        strncpy(msg,MSG_RESTART_REASN2,PUB_MSG_MAX_SIZE); // MSG_RESTART_REASN2 "{\"reboot_wdt\":0}"
         c=strchr(msg,':')+1;
         *c=rst_info->reason+0x30;
-        postfor_publish(msg);
+        postfor_publish(msg,CRITICAL_MSG);
     }
 
     // send build version
@@ -142,7 +144,7 @@ void hello() {
     *c++ = BUILD_MIN_CH0;
     *c++ = BUILD_MIN_CH1;
 
-    postfor_publish(msg);
+    postfor_publish(msg,CRITICAL_MSG);
 }
 
 static void play_tada() {
@@ -199,6 +201,7 @@ void topic_received(MessageData *md) {
         call_waldo(message->payload+6);
     } else if (!strncmp(message->payload, "file:form", 9)) {
         format_fs();
+        postfor_publish(MSG_FORMAT_OK,CRITICAL_MSG);
     } else if (!strncmp(message->payload, "rept:fs",  7)) {
         report_fs();
     } else if (!strncmp(message->payload, "rept:mem", 8)) {
@@ -244,11 +247,23 @@ void topic_received(MessageData *md) {
         fota_all_in_one(FOTA_FILE, message->payload+5);
     } else if (!strncmp(message->payload, "test:2chn", 9)) {
         use2channels=1;
+    } else if (!strncmp(message->payload, "test:g0w0", 9)) { // gpio 0 waldo set to 0
+        gpio_control(13,0);
+    } else if (!strncmp(message->payload, "test:g0w1", 9)) { // gpio 0 waldo set to 1
+        gpio_control(13,1);
+    } else if (!strncmp(message->payload, "test:g15w0", 10)) { // gpio 15 waldo set to 0
+        gpio_control(3,0);
+    } else if (!strncmp(message->payload, "test:g15w1", 10)) { // gpio 15 waldo set to 1
+        gpio_control(3,1);
+    } else if (!strncmp(message->payload, "test:rstw0", 10)) { // gpio 14 izi = reset Waldo set to 0
+        gpio_control(14,0);
+    } else if (!strncmp(message->payload, "test:rstw1", 10)) { // gpio 14 izi = reset Waldo set to 1
+        gpio_control(14,1);
     }
 
 // huh, what?
     else {
-        postfor_publish("unknown command");
+        postfor_publish("unknown command",CRITICAL_MSG);
         e=1;
         IERR printf("Error: unknown command\n");
     }
@@ -257,6 +272,8 @@ void topic_received(MessageData *md) {
 
 
 void tsklauncher(void *pvParameters) {
+    int w=9000;
+
     IDEB printf("%s: started -",__func__);
     IDEB print_mem_status("");
 
@@ -272,7 +289,11 @@ void tsklauncher(void *pvParameters) {
     if (xTaskCreate(&tskmqttinit, (int8_t *) "tskmqttinit", STACK_MQTTINIT, NULL, PRIO_MQTT, NULL)
        !=pdPASS) { IERR printf("Error in creating init task\n"); izi_system_restart(ERROR_TSK_CREATE); }
 // wait for mqtt to be initialized and exit
-    vTaskDelay(13000 / portTICK_RATE_MS);
+    do {
+        vTaskDelay(w / portTICK_RATE_MS);
+        if (!mqtt_connected)
+            w=w/2; //9000 - 4500 - 2250 - 1125 - 56
+    } while (!mqtt_connected && w>1000);
     if (!mqtt_connected) { IERR printf("MQTT didnt connect in 13secs"); izi_system_restart(ERROR_DIDNT_CONNECT); }
 
     if (xTaskCreate(&tskmqttloop, (signed char *)"tskmqttloop", STACK_MQTTLOOP, NULL, PRIO_MQTT, NULL)
@@ -301,7 +322,7 @@ void tsklauncher(void *pvParameters) {
         if (tick == 1) {
             // "register" to the system
             hello();
-            report_fs();
+            //report_fs();
             report_mem();
         }
 
@@ -328,17 +349,16 @@ void tsklauncher(void *pvParameters) {
 //printf ("ws2812 dma counter: %d\n",dma_isr_counter);
 #endif
         }
-
-        if (!(tick%TICK_10_MINUTES)) {
+/*
+        if (!(tick%TICK_1_MINUTE)) {
+        //if (!(tick%TICK_10_MINUTES)) {
+#pragma message "change back to 10 or 60 minutes"
             IDEB print_fs_info(__func__);
-            IDEB printf("%s: Schedule to publish\n",__func__);
-
             report_fs();
         }
+*/
 
         if (!(tick%TICK_60_MINUTES)) {
-            IDEB printf("%s: Schedule to publish\n",__func__);
-
             report_mem();
         }
 

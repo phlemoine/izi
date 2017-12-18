@@ -20,6 +20,7 @@
 #include "lwip/dns.h"
 
 #include "izi8266.h"
+#include "mqtt_izi.h"
 #include "file.h"
 #include "wifi.h"
 #include "hardware.h"
@@ -83,8 +84,8 @@ bool is_eof(int f) {
 
 void rename_file(const char* old, const char* new) {
   SPIFFS_rename(&fs, old, new);
-  SPIFFS_unmount(&fs);
-  esp_spiffs_mount();
+//  SPIFFS_unmount(&fs);
+//  esp_spiffs_mount();
 }
 
 //request to download file
@@ -132,8 +133,7 @@ int open_and_connect_socket(char* host, char* path, char* file) {
 
         if(err != 0 || res == NULL) {
             IERR printf("DNS lookup failed err=%d res=%p\n", err, res);
-            if(res)
-                freeaddrinfo(res);
+            if(res) freeaddrinfo(res);
             vTaskDelay(1000 / portTICK_RATE_MS);
             failures++;
             continue;
@@ -145,7 +145,7 @@ int open_and_connect_socket(char* host, char* path, char* file) {
         s = socket(res->ai_family, res->ai_socktype, 0);
         if(s < 0) {
             IERR printf("... Failed to allocate socket.\n");
-            freeaddrinfo(res);
+            if(res) freeaddrinfo(res);
             vTaskDelay(1000 / portTICK_RATE_MS);
             failures++;
             continue;
@@ -154,14 +154,15 @@ int open_and_connect_socket(char* host, char* path, char* file) {
 
         if(connect(s, res->ai_addr, res->ai_addrlen) != 0) {
             lwip_close(s);
-            freeaddrinfo(res);
+            s=-1;
+            if(res) freeaddrinfo(res);
             IERR printf("... socket connect failed.\n");
             vTaskDelay(4000 / portTICK_RATE_MS);
             failures++;
             continue;
         }
         IDEB2 printf("... socket connected\n");
-        freeaddrinfo(res);
+        if(res) freeaddrinfo(res);
 
         snprintf(req,HTTTP_REQ_BUF_SIZE,
             "GET %s%s HTTP/1.1\r\n"
@@ -170,6 +171,7 @@ int open_and_connect_socket(char* host, char* path, char* file) {
         if (lwip_write(s, req, strlen(req)) < 0) {
             IERR printf("... socket send failed\n");
             lwip_close(s);
+            s=-1;
             vTaskDelay(4000 / portTICK_RATE_MS);
             failures++;
             continue;
@@ -229,7 +231,7 @@ int get_file_and_write(int s, char* file) {
                         if (code!=200) {
                             lwip_close(s);
                             IZI_FREE(recv_buf);
-                            return -2;
+                            return -code;
                         }
                     }
                     else
@@ -287,7 +289,10 @@ taskYIELD();
         if ( (r>=0) && (w>0) )
           return rr;
         else
+        {
+          if (w<0) return w;
           return -1;
+        }
 }
 
 int download_file( char* host, char* path, char* file) {
@@ -296,7 +301,7 @@ int download_file( char* host, char* path, char* file) {
     if (!init_hardware(IZI_DOWNLOAD)) // prevent intr masking to impact audio playback
         return -9999;
     s=open_and_connect_socket(host, path, file);
-    if (s>0)
+    if (s>=0) // 0 is a valid socket #
       s=get_file_and_write(s,file);
     hardware_release();
     return s;
@@ -306,6 +311,8 @@ extern char *get_path_name();
 extern char *get_host_addr();
 
 void tskdownload(void* pvParameters) {
+  char msg[PUB_MSG_MAX_SIZE];
+
   IDEB printf("%s: started -",__func__);
   IDEB print_mem_status("");
 
@@ -335,7 +342,11 @@ void tskdownload(void* pvParameters) {
     }
     if ( (rc>0) && (item.callback) ) {
         typedef void (*call_back) (char*);
+        report_fs();
         ((call_back)item.callback)(item.filename);
+    } else {
+        snprintf(msg, sizeof(msg), MSG_DOWNLOAD_FAIL, rc);  // "{\"download_fail\":%d}"
+        postfor_publish(msg,CRITICAL_MSG);
     }
   }
   IERR printf("%s: UNEXPECTED TERMINATION",__func__);

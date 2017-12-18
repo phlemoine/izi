@@ -23,7 +23,7 @@
 #include "izi8266.h"
 #include "file.h"
 #include "hardware.h"
-#include "mqtt_izi.c"
+#include "mqtt_izi.h"
 
 #define DMA_BUFFER_SIZE        1024// 2048
 #define MAX_DMA_QUEUE_SIZE          16//8
@@ -77,7 +77,7 @@ static inline bool init_descriptors_list()
         dma_block_list[i].buf_ptr = IZI_MALLOC(DMA_BUFFER_SIZE);
         if (dma_block_list[i].buf_ptr == NULL) {
             if (i<MIN_DMA_QUEUE_SIZE) {
-              IERR printf("alloc failed: allocated %d, min is %d \n",i,MIN_DMA_QUEUE_SIZE);
+              IERR printf("%s: alloc failed: allocated %d, min is %d \n",__func__,i,MIN_DMA_QUEUE_SIZE);
               clear_descriptors_list();
               return false; 
             } else {
@@ -85,13 +85,13 @@ static inline bool init_descriptors_list()
               break;
             }
         } else {
-            IDEB2 printf("alloc ok: %d - %x",i,(int)dma_block_list[i].buf_ptr);
+            IDEB2 printf("%s: alloc ok: %d - %x",__func__,i,(int)dma_block_list[i].buf_ptr);
             IDEB2 print_mem_status("");
         }
         memset(dma_block_list[i].buf_ptr, 0x01, DMA_BUFFER_SIZE);
     }
-    IDEB printf("alloc ok %d DMA blocks -",max);
-    IDEB print_mem_status("");
+    IDEB printf("%s: alloc ok %d DMA blocks -",__func__,max);
+    IDEB print_mem_status(NULL);
     dma_block_list[max-1].next_link_ptr = &dma_block_list[0];
 
     // The queue depth is one smaller than the amount of buffers we have,
@@ -263,7 +263,7 @@ int playback_wav(char *filename) {
     if (!hardware_release())
         return -9998;
 
-    IDEB printf("underrun counter: dma: %d\n", underrun_counter);
+    IDEB printf("%s: underrun counter: dma: %d\n", __func__, underrun_counter);
     return 0;
 }
 
@@ -273,7 +273,7 @@ bool request_playback(char* filename){
 
     printf("%s: request to playback %s\n",__func__,filename);
     if (xQueueSend(playback_queue, (void *) filename, 0) == pdFALSE) {
-        IERR printf("Playback queue overflow\n");
+        IERR printf("%s: Playback queue overflow\n",__func__);
         return false;
     }
     return true;
@@ -295,7 +295,7 @@ void post_playback_result(int res, char* filename) {
     *c++=filename[1];
     *c++=filename[2];
     *c++=filename[3];
-    postfor_publish(msg);
+    postfor_publish(msg,CRITICAL_MSG);
 }
 
 void tskplaywav(void *pvParameters) {

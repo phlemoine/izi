@@ -53,12 +53,12 @@ const char *client_endpoint = "a2ouryztz2hgke.iot.us-east-1.amazonaws.com";
 #define MQTT_PORT 8883
 
 
-inline int postfor_publish( char* buf) {
+inline int postfor_publish( char* buf, uint8_t critical) {
      // what happens if buf is shorter than a queue item ?? TODO
     if (xQueueSend(publish_queue, (void*) buf, 0) == pdTRUE)
     {
         if ( strlen(buf) > PUB_MSG_MAX_SIZE )
-            return postfor_publish(buf+PUB_MSG_MAX_SIZE);
+            return postfor_publish(buf+PUB_MSG_MAX_SIZE,critical);
         return 1;
     }
     else {
@@ -115,7 +115,7 @@ static int mqtt_ssl_write(Network* n, unsigned char* buffer, int len,
 
 void tskmqttloop(void *pvParameters) {
 
-    int ret;
+//    uint8_t repost=0;
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
 
@@ -123,11 +123,17 @@ void tskmqttloop(void *pvParameters) {
 
         char msg[PUB_MSG_MAX_SIZE];
         while (xQueueReceive(publish_queue, (void *) msg, 0) == pdTRUE) {
-            if (!get_wifi_alive() || !mqtt_connected) {
+            if (!get_wifi_alive() ||
+                !mqtt_connected   ||
+                xPortGetFreeHeapSize() < 10000) // need at least 10k RAM for MQTTpublish
+            {
                 xQueueSendToBack(publish_queue, msg,0); //repost mess in q
-                vTaskDelay(20000 / portTICK_RATE_MS);
+//                if (!repost) postfor_publish("delaying mqtt publish",NO_CRITICAL_MSG);
+//                repost=1; //only post one per occurence to avoiding filling up the Q
+                vTaskDelay(1000 / portTICK_RATE_MS);
                 continue;
             }
+//            repost=0;
             IDEB print_mem_status(__func__);
             IDEB printf("%s: Publishing: %s\n",__func__, msg);
 
@@ -138,13 +144,14 @@ void tskmqttloop(void *pvParameters) {
             message.qos = QOS1;
             message.retained = 0;
             if (SUCCESS != MQTTPublish(&client, get_pub_topic(), &message)) {
-                IERR printf("error while publishing MQTT message\n");
+                IERR printf("%s: error while publishing MQTT message\n",__func__);
+                IDEB print_mem_status(__func__);
                 ssl_reset=1;
                 break;
            }
         }
 
-        if ((ret = MQTTYield(&client, 100)) == DISCONNECTED)
+        if (MQTTYield(&client, 100) == DISCONNECTED)
             break;
     }
     // if ssl dropped while wifi was up, reset

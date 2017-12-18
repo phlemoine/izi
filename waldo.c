@@ -88,10 +88,16 @@ bool process_message(char* buf) {
 
     if (!strncmp(buf,"found waldo:",12)) {
         char msg[PUB_MSG_MAX_SIZE];
-        strcpy(msg,MSG_STATUS_WALDO); // "{"found_waldo":"X"}"
+        strcpy(msg,MSG_STATUS_WALDO); // {"waldo":{"f":"X","d":99}}
         x = strchr(msg,'X');          // find X
         *x=buf[12];                   // replace X by nickname_1
-        if (!postfor_publish(msg) ) {
+        x = strchr(msg,'9');          // find 9
+        if (buf[13] >= '0' && buf[13] <= '9') {
+            *x++=buf[13];             // replace 9 by MSD
+            *x=buf[14];               // replace next R by LSD
+        }
+
+        if (!postfor_publish(msg,CRITICAL_MSG) ) {
             return false;
         }
     } else if (!strncmp(buf,"ack",3)) {
@@ -131,6 +137,8 @@ bool receive_message(int timeout_ms) {
                 IERR printf("%s: error: timeout while waiting transmission from waldo\n",__func__);
                 // clear rx fifo
                 uart_clear_rxfifo(UART_WALDO_RX_MAIN_SIDE);
+                strcpy(buf,MSG_TIMEOUTWALDO);
+                postfor_publish(buf,CRITICAL_MSG);
                 return false;
             }
         }

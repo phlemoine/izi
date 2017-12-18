@@ -14,6 +14,7 @@ void hardware_audio_amp_on();
 void hardware_audio_amp_off();
 void hardware_led_ctrl_on();
 void hardware_led_ctrl_off();
+void gpio_control(int,int);
 
 #define GPIO_MAX98357A_SD 4
 #define GPIO_RED_LED  0
@@ -22,6 +23,8 @@ void hardware_led_ctrl_off();
 #define GPIO_MAIN_TO_WALDO_RTS_MAIN_SIDE 13
 #define GPIO_LED_CONTROL 12
 #define GPIO_RST_WALDO 14
+#define GPIO_0_WALDO 13
+#define GPIO_15_WALDO 3
 
 #define UART_WALDO_RX_MAIN_SIDE 0
 #define UART_WALDO_TX_MAIN_SIDE 1

@@ -59,14 +59,14 @@
 //   tsklauncher : overflow on march 8 with 206. bumping up to 216
 //   download : 96 (add an overflow during OTA with 250?)
 //   init : overflow at 1536 in march'17 raising up to 1700
-//   loop : 56
+//   loop : 56. overflow on Oct4'17. adding 10 w
 //   waldo : overflows on thing6 in march'17 ... was 44. raising up by 25 words
 //   ws2812 : 28
 #define STACK_AUDIO    220
 #define STACK_LAUNCHER 216
 #define STACK_DOWNLOAD 320
 #define STACK_MQTTINIT 1700
-#define STACK_MQTTLOOP 290
+#define STACK_MQTTLOOP 300
 #define STACK_WALDO    200
 #define STACK_WS2812   144
 
@@ -79,6 +79,7 @@
 
 //helpers
 void print_mem_status(const char* s);
+void report_fs();
 
 typedef enum RESTART_REASON {
     ERROR_UNUSED=0,
@@ -111,9 +112,13 @@ void izi_system_restart(RESTART_REASON_t);
 // {"fs":"99","t":"12345678"}    |
 // {"h":"12345","t":"12345678"}  |
 // {"ver":"1.0 20170223 0705"}   | <-- strip seconds out and reformat date
-// {"found_waldo":"X"}           |
+// {"found_waldo":"X"}           | <-- obsolete
 // {"reboot_self":0}             |
 // {"reboot_wdt":0}              |
+// {"download_fail":-12345}      |
+// {"format_fs":"ok"}            |
+// {"waldo":{"f":"X","d":RR}}    |
+// {"waldo":{"status":"timeout"}}|
 //
 #define MSG_HELLO          "{\"hello\":\"xxxxxx\"}"              // 6 digits code can be empty
 #define MSG_PLAYBACK_OK    "{\"playback\":\"ok\",\"f\":\"Xwav\"}"
@@ -121,8 +126,12 @@ void izi_system_restart(RESTART_REASON_t);
 #define MSG_STATUS_VERSION "{\"ver\":\"1.0 20170223 0705\"}"     // strip seconds out and reformat date
 #define MSG_STATUS_FS      "{\"fs\":\"%02u\",\"t\":\"%u\"}"
 #define MSG_STATUS_MEM     "{\"h\":\"%u\",\"t\":\"%u\"}"
-#define MSG_STATUS_WALDO   "{\"found_waldo\":\"X\"}"
 #define MSG_RESTART_REASON "{\"reboot_self\":0}"
 #define MSG_RESTART_REASN2 "{\"reboot_wdt\":0}"
-;
+#define MSG_DOWNLOAD_FAIL  "{\"download_fail\":%d}"
+#define MSG_FORMAT_OK      "{\"format_fs\":\"ok\"}"
+#define MSG_STATUS_WALDO   "{\"waldo\":{\"f\":\"X\",\"d\":99}}"
+#define MSG_TIMEOUTWALDO   "{\"waldo\":{\"status\":\"timeout\"}}"
+
+
 #endif
