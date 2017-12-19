@@ -173,7 +173,7 @@ void tskfotalauncher(char* filename) {
 
 void fota_all_in_one(int mode, char* filename) {
 
-    ws2812_control_color(COLOR_FOTA_IN_PROCESS);
+    // ws2812_control_color(COLOR_FOTA_IN_PROCESS);
     IDEB print_rboot_conf();
     if (mode==FOTA_FILE) {
         format_fs();

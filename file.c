@@ -189,7 +189,9 @@ int open_and_connect_socket(char* host, char* path, char* file) {
 
 // return codes:
 //  -1 : eror general
-//  -2 : http error
+//  -2 : unused
+//  -3 : size error
+//  -404: HTTP not found error
 //  < 10000: file system error
 int get_file_and_write(int s, char* file) {
 #ifdef DEBUG_FILE_SYSTEM_SLOW
@@ -198,8 +200,9 @@ int get_file_and_write(int s, char* file) {
         uint8_t testmode=(!strncmp(file,TEST_FILE_NAME,TEST_FILE_NAME_LEN));
         int fdw = -1;
         char* recv_buf=NULL;
-        uint8_t http_header_found=0, http_status_code_found=0;
-        int i,r,w=0,rr=0;
+        uint8_t http_header_found=0, http_status_code_found=0, http_contentlength_found=0;
+        int i,r,w=0,rr=0,l=0;
+        uint32_t expected_data_len=0;
 
         recv_buf = IZI_MALLOC(SOCKET_RECV_BUF_SIZE);
 //sdk_system_overclock();
@@ -233,6 +236,48 @@ int get_file_and_write(int s, char* file) {
                             IZI_FREE(recv_buf);
                             return -code;
                         }
+                    }
+                    else
+                       i++;
+                }
+
+                // search for length : "Content-Length: "
+                while ( (!http_contentlength_found) && (i<r) ) {
+                    IDEB2 printf ("pos %d:%c\n",i,recv_buf[i]);
+                    IDEB if (recv_buf[i]<32) printf ("\\%x",recv_buf[i]);
+                         else printf ("%c",recv_buf[i]);
+                    if ( recv_buf[i]  =='C'
+                       &&recv_buf[i+1]=='o'
+                       &&recv_buf[i+2]=='n'
+                       &&recv_buf[i+3]=='t'
+                       &&recv_buf[i+4]=='e'
+                       &&recv_buf[i+5]=='n'
+                       &&recv_buf[i+6]=='t'
+                       &&recv_buf[i+7]=='-'
+                       &&recv_buf[i+8]=='L'
+                       &&recv_buf[i+9]=='e'
+                       &&recv_buf[i+10]=='n'
+                       &&recv_buf[i+11]=='g'
+                       &&recv_buf[i+12]=='t'
+                       &&recv_buf[i+13]=='h'
+                       &&recv_buf[i+14]==':'
+                       &&recv_buf[i+15]==' ' )
+                    {
+                        IDEB printf("\nlength found at pos #%d\n",i);
+                        http_contentlength_found=1;
+                        i+=16; // move index to actual data
+                        l=i;   // store start of lenght
+                        while (recv_buf[++l]!='\r');
+                        // now 'l' is at end of 'lenght'. decode backwards until 'i'
+                        int p10=1;
+                        while (--l>=i) {
+                            expected_data_len+=((uint32_t)(recv_buf[l]-'0'))*p10;
+                            p10*=10;
+                            //char buf[30];
+                            //snprintf(buf, sizeof(buf), "{\"debug\":\"%c:%d\"}",recv_buf[l],expected_data_len);
+                            //postfor_publish(buf,CRITICAL_MSG);
+                        }
+                        IDEB printf("\nlength=%d\n",expected_data_len);
                     }
                     else
                        i++;
@@ -287,7 +332,10 @@ taskYIELD();
 //sdk_system_restoreclock();
 
         if ( (r>=0) && (w>0) )
-          return rr;
+          if (expected_data_len == rr)
+              return rr;
+          else
+              return -3;
         else
         {
           if (w<0) return w;

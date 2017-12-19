@@ -45,6 +45,7 @@ int wait_wifi_connection(uint8_t* _status) {
     uint8_t status = 0;
     uint8_t retries = 60;
     static uint8_t blinker = 0;
+    extern uint8_t silent_reboot;
 
     IDEB printf("%s: started -", __func__);
     IDEB print_mem_status("");
@@ -54,7 +55,7 @@ int wait_wifi_connection(uint8_t* _status) {
     sdk_wifi_station_set_auto_connect(1);
 
     do {
-        ws2812_control_color(blinker++%2?COLOR_CONNECTING_ON:COLOR_CONNECTING_OFF);
+        if (!silent_reboot) ws2812_control_color(blinker++%2?COLOR_CONNECTING_ON:COLOR_CONNECTING_OFF);
         vTaskDelay(1000 / portTICK_RATE_MS);
         status = sdk_wifi_station_get_connect_status();
         IDEB printf("%s: status = %d\n", __func__, status);
@@ -77,7 +78,7 @@ int wait_wifi_connection(uint8_t* _status) {
     if ((status = sdk_wifi_station_get_connect_status())
             == STATION_GOT_IP) {
         if (!get_wifi_alive()) {
-            ws2812_control_color(COLOR_CONNECTED);
+            if (!silent_reboot) ws2812_control_color(COLOR_CONNECTED);
             IDEB printf("WiFi: Connected\n");
             set_wifi_alive(1);
         }

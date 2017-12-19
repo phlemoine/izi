@@ -105,7 +105,7 @@ void hello() {
         if (!*msg) // empty string
             strncpy(msg,MSG_RESTART_REASON,PUB_MSG_MAX_SIZE); // MSG_RESTART_REASON "{\"reboot_self\":0}" => unknown reason
         postfor_publish(msg,CRITICAL_MSG);
-        rename_file(REBOOT_CODE_FILENAME,"x");
+        delete_file(REBOOT_CODE_FILENAME);
 
     } else {
         // read restart reason
@@ -145,14 +145,44 @@ void hello() {
     *c++ = BUILD_MIN_CH1;
 
     postfor_publish(msg,CRITICAL_MSG);
+
+    // post reset reason
+    extern uint8_t sdk_rtc_get_reset_reason(void);
+    uint8_t reason=sdk_rtc_get_reset_reason();
+    snprintf(msg,sizeof(msg),"{\"reboot_reason\":%d}",reason);
+    postfor_publish(msg,CRITICAL_MSG);
+}
+
+volatile uint8_t silent_reboot=0;  // global var
+static void set_silent_reboot() {
+    // silent reboot ?
+    // get reboot code
+    // do we have a file?
+    if (file_exists(REBOOT_CODE_FILENAME))
+        silent_reboot=1;
+    else {
+        // read bootloader restart reason
+        extern uint8_t sdk_rtc_get_reset_reason(void);
+        uint8_t reason=sdk_rtc_get_reset_reason();
+        if (reason != 2) silent_reboot=1;
+        else {
+            // read restart reason
+            /* enum sdk_rst_reason {
+                DEFAULT_RST	  = 0,
+                WDT_RST	      = 1,
+                EXCEPTION_RST = 2,
+                SOFT_RST      = 3
+            };*/
+            struct sdk_rst_info* rst_info=NULL;
+            rst_info = sdk_system_get_rst_info();
+            if (rst_info->reason==0) silent_reboot=0; else silent_reboot=1;
+        }
+    }
 }
 
 static void play_tada() {
-    // if NO_TADA file exists, then this means we are silent rebooting
-    // rename file for next reboot
-    if (file_exists(NO_TADA_FILE_NAME))
-        rename_file(NO_TADA_FILE_NAME,TADA_FILE_NAME);
-    else
+    // play tada if not silently rebooting
+    if (!silent_reboot)
         request_playback(TADA_FILE_NAME);
 }
 
@@ -380,6 +410,7 @@ void user_init(void) {
 // data init
     init_hardware(IZI_STARTUP);
     init_filesystem();
+    set_silent_reboot();
     init_mqtt();
     init_audio();
     init_download();
@@ -401,20 +432,7 @@ void izi_system_restart(RESTART_REASON_t code){
     write(fdw, msg, strlen(msg));
     close(fdw);
 
-    // manage TADA for reboot
-    switch (code)
-    {
-    // case where playing TADA is ok
-    case ERROR_TEST_RESTART:
-    case RESTART_WIFI_CONFIG:
-    break;
-    // cases where TADA is not welcome (silent reboot)
-    default:
-      //rename file so it is not seen at startup
-      rename_file(TADA_FILE_NAME,NO_TADA_FILE_NAME);
-    break;
-    }
-    vTaskDelay(1000 / portTICK_RATE_MS);
+    vTaskDelay(500 / portTICK_RATE_MS);
     sdk_system_restart();
 }
 /*
