@@ -38,6 +38,7 @@ typedef struct {
 } download_queue_item_t;
 
 extern spiffs fs;
+#define outfile "download.tmp"
 
 // code
 bool file_exists(char* filename)
@@ -203,6 +204,7 @@ int get_file_and_write(int s, char* file) {
         uint8_t http_header_found=0, http_status_code_found=0, http_contentlength_found=0;
         int i,r,w=0,rr=0,l=0;
         uint32_t expected_data_len=0;
+        int ret_code=-1;
 
         recv_buf = IZI_MALLOC(SOCKET_RECV_BUF_SIZE);
 //sdk_system_overclock();
@@ -297,7 +299,7 @@ int get_file_and_write(int s, char* file) {
                         http_header_found=1;
                         i+=4; // move index to actual data
                         rr=r-i;
-                        fdw = open(file, O_WRONLY|O_CREAT, 0);
+                        fdw = open(outfile, O_WRONLY|O_CREAT, 0);
                         IDEB2 printf("fdw=%d\n",fdw);
                         if (fdw<0) {
                             IERR printf("Cannot open file for creation (%s)\n",file);
@@ -333,14 +335,22 @@ taskYIELD();
 
         if ( (r>=0) && (w>0) )
           if (expected_data_len == rr)
-              return rr;
+              ret_code=rr;
           else
-              return -3;
+              ret_code=-3;
         else
         {
-          if (w<0) return w;
-          return -1;
+          if (w<0)
+              return ret_code=w;
+          else
+              ret_code=-1;
         }
+
+        if (ret_code<0)
+            delete_file(outfile);
+        else
+            rename_file(outfile,file);
+        return ret_code;
 }
 
 int download_file( char* host, char* path, char* file) {
